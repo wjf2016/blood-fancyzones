@@ -1,0 +1,20 @@
+namespace blood_fancyzones
+
+// 导入 Native Win32 宿主运行入口
+extern service NativeHost {
+    fn fz_native_run(start_open_editor: i32) -> i32 = "fz_native_run"
+}
+
+pub fn main() -> u8 {
+    provide { std.Unsafe, std.sys.Host, NativeHost } {
+        let args = std.os.args()
+        let open_editor: i32 = 0
+        for i in 0..args.len() {
+            if args[i] == "--editor" || args[i] == "/editor" {
+                open_editor = 1
+            }
+        }
+        let rc = NativeHost.fz_native_run(open_editor)
+        if rc == 0 { 0u8 } else { 1u8 }
+    }
+}

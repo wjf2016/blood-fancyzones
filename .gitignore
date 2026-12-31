@@ -1,0 +1,17 @@
+# Build & release artifacts (distributed via GitHub Releases)
+dist/
+*.exe
+*.zip
+*.log
+
+# Blood compiler local cache / temp outputs
+.blood/
+.blood-cache/
+target/
+
+# OS & editor files
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/

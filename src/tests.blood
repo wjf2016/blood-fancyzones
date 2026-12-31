@@ -1,0 +1,142 @@
+namespace blood_fancyzones
+
+test "priority grid 3 zones matches PowerToys 25/50/25" {
+    let work = Rect.new(0, 0, 1920, 1040)
+    let g = build_priority_grid_template(3, false, 0, 20)
+    let zones = calculate_grid_zones(g, work)
+    assert zones.len() == 3
+    assert zones[0].width() == 480
+    assert zones[1].width() == 960
+    assert zones[2].width() == 480
+    assert zones[0].left == 0
+    assert zones[2].right == 1920
+}
+
+test "priority grid 4 zones merges left and center" {
+    let work = Rect.new(0, 0, 1920, 1000)
+    let g = build_priority_grid_template(4, false, 0, 20)
+    let zones = calculate_grid_zones(g, work)
+    assert zones.len() == 4
+    assert zones[0].height() == 1000
+    assert zones[1].height() == 1000
+    assert zones[2].height() == 500
+    assert zones[3].height() == 500
+}
+
+test "columns and rows keep zero outer margin and inner spacing" {
+    let work = Rect.new(0, 0, 1040, 600)
+    let g = build_columns_grid(3, true, 10, 20)
+    let zones = calculate_grid_zones(g, work)
+    assert zones.len() == 3
+    assert zones[0].left == 0
+    assert zones[0].top == 0
+    assert zones[0].bottom == 600
+    assert zones[2].right == 1040
+    assert zones[1].left - zones[0].right == 10
+    assert zones[2].left - zones[1].right == 10
+}
+
+test "focus template stays inside work area" {
+    let work = Rect.new(-1920, 0, 0, 1040)
+    let zones = calculate_focus_zones(5, work)
+    assert zones.len() == 5
+    for i in 0..zones.len() {
+        assert zones[i].left >= work.left
+        assert zones[i].right <= work.right
+        assert zones[i].top >= work.top
+        assert zones[i].bottom <= work.bottom
+    }
+}
+
+test "grid split, merge, resize and delete maintain invariants" {
+    let g = build_columns_grid(2, true, 8, 20)
+    assert GridInfo.zone_count(g) == 2
+    assert grid_split_zone(mut g, 1, false, 50)
+    assert GridInfo.zone_count(g) == 3
+    grid_resize_splitter(mut g, true, 0, 500)
+    assert g.cols_pct[0] + g.cols_pct[1] == PCT_TOTAL
+    let merge_ids = [1i64, 2i64].to_vec()
+    assert grid_merge_zones(mut g, merge_ids.view_of())
+    assert GridInfo.zone_count(g) == 2
+    assert grid_delete_zone(mut g, 1)
+    assert GridInfo.zone_count(g) == 1
+}
+
+test "overlapping zone algorithms" {
+    let z0 = Rect.new(0, 0, 1000, 1000)
+    let z1 = Rect.new(200, 200, 400, 400)
+    let zones = [z0, z1].to_vec()
+    assert hit_test_zone(zones.view_of(), 300, 300, 0, .Smallest, 0) == 1
+    assert hit_test_zone(zones.view_of(), 300, 300, 0, .Largest, 0) == 0
+    assert hit_test_zone(zones.view_of(), 300, 300, 0, .Positional, 0) == 1
+    assert hit_test_zone(zones.view_of(), 300, 300, 0, .Cycle, 0) == 0
+    assert hit_test_zone(zones.view_of(), 300, 300, 0, .Cycle, 1) == 1
+}
+
+test "excluded apps matching is case-insensitive" {
+    let list = "notepad.exe\nCode\n"
+    assert is_app_excluded(list, "Notepad.exe")
+    assert is_app_excluded(list, "C:\\Program Files\\VSCode\\Code.exe")
+    assert !is_app_excluded(list, "explorer.exe")
+}
+
+test "settings and custom layouts JSON roundtrip with PowerToys format" {
+    let s = Settings { shift_drag: true, highlight_opacity: 42, zone_highlight_color: "#112233", excluded_apps: "calc.exe\nfoo" }
+    let text = serialize_settings_json(s)
+    let parsed = parse_settings_json(text)
+    assert parsed.shift_drag == true
+    assert parsed.highlight_opacity == 42
+    assert parsed.zone_highlight_color == "#112233"
+    assert parsed.excluded_apps == "calc.exe\nfoo"
+
+    let raw_custom = r#"{"custom-layouts":[{"uuid":"{31FC25D0-8BDB-4227-AA53-4F96C7561B46}","name":"\u5FAE\u4FE1\u5F00\u53D1\u5DE5\u5177\u002BUI\u7A3F","type":"grid","info":{"rows":1,"columns":2,"rows-percentage":[10000],"columns-percentage":[4875,5125],"cell-child-map":[[0,1]],"show-spacing":false,"spacing":0,"sensitivity-radius":0}}]}"#
+    let cls = parse_custom_layouts_json(raw_custom)
+    assert cls.len() == 1
+    assert cls[0].name == "微信开发工具+UI稿"
+    assert cls[0].grid.cols_pct[0] == 4875
+    assert cls[0].grid.cols_pct[1] == 5125
+
+    let dumped = serialize_custom_layouts_json(cls.view_of())
+    let cls2 = parse_custom_layouts_json(dumped)
+    assert cls2.len() == 1
+    assert cls2[0].name == "微信开发工具+UI稿"
+}
+
+test "hex color parsing and formatting" {
+    assert parse_hex_color("#0078D7", 0u32) == 0x0078D7u32
+    assert format_hex_color(0x0078D7u32) == "#0078D7"
+    assert parse_hex_color("invalid", 0xABCDEFu32) == 0xABCDEFu32
+}
+
+test "directional navigation picks nearest zone" {
+    let zones = calculate_grid_zones(build_columns_grid(3, false, 0, 0), Rect.new(0, 0, 900, 500))
+    assert find_next_zone_in_direction(zones.view_of(), zones[0], 1) == 1
+    assert find_next_zone_in_direction(zones.view_of(), zones[1], 1) == 2
+    assert find_next_zone_in_direction(zones.view_of(), zones[2], 0) == 1
+}
+
+test "vertical and horizontal halves built-in templates" {
+    let tpls = default_templates()
+    assert tpls.len() == 8
+    assert tpls[6].spacing == 4
+    assert tpls[7].spacing == 4
+    let work = Rect.new(0, 0, 1000, 600)
+    let vh = calculate_template_zones(tpls[6], work)
+    assert vh.len() == 2
+    assert vh[0].left == 0
+    assert vh[0].top == 0
+    assert vh[0].bottom == 600
+    assert vh[1].right == 1000
+    assert vh[1].left - vh[0].right == 4
+    assert vh[0].width() == 498
+    assert vh[1].width() == 498
+    let hh = calculate_template_zones(tpls[7], work)
+    assert hh.len() == 2
+    assert hh[0].left == 0
+    assert hh[0].top == 0
+    assert hh[0].right == 1000
+    assert hh[1].bottom == 600
+    assert hh[1].top - hh[0].bottom == 4
+    assert hh[0].height() == 298
+    assert hh[1].height() == 298
+}

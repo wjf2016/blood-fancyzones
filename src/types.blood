@@ -1,0 +1,510 @@
+namespace blood_fancyzones
+
+// 屏幕矩形（像素坐标，支持多显示器负坐标）
+@derive(Copy, Eq, Show)
+pub struct Rect {
+    left: i64 = 0
+    top: i64 = 0
+    right: i64 = 0
+    bottom: i64 = 0
+}
+
+pub fn Rect.new(left: i64, top: i64, right: i64, bottom: i64) -> Rect {
+    Rect { left, top, right, bottom }
+}
+
+pub fn Rect.width(r: Rect) -> i64 {
+    if r.right > r.left { r.right - r.left } else { 0 }
+}
+
+pub fn Rect.height(r: Rect) -> i64 {
+    if r.bottom > r.top { r.bottom - r.top } else { 0 }
+}
+
+pub fn Rect.area(r: Rect) -> i64 {
+    r.width() * r.height()
+}
+
+pub fn Rect.center_x(r: Rect) -> i64 {
+    r.left + r.width() / 2
+}
+
+pub fn Rect.center_y(r: Rect) -> i64 {
+    r.top + r.height() / 2
+}
+
+pub fn Rect.contains(r: Rect, x: i64, y: i64) -> bool {
+    x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+}
+
+pub fn Rect.contains_inflated(r: Rect, x: i64, y: i64, pad: i64) -> bool {
+    x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad
+}
+
+pub fn Rect.union_with(a: Rect, b: Rect) -> Rect {
+    let l = if a.left < b.left { a.left } else { b.left }
+    let t = if a.top < b.top { a.top } else { b.top }
+    let r = if a.right > b.right { a.right } else { b.right }
+    let bt = if a.bottom > b.bottom { a.bottom } else { b.bottom }
+    Rect { left: l, top: t, right: r, bottom: bt }
+}
+
+pub fn Rect.intersects(a: Rect, b: Rect) -> bool {
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+}
+
+pub fn Rect.is_empty(r: Rect) -> bool {
+    r.right <= r.left || r.bottom <= r.top
+}
+
+// 布局类型（完全对齐 PowerToys FancyZones）
+@derive(Copy, Eq, Show)
+pub enum LayoutKind {
+    Blank,
+    Focus,
+    Columns,
+    Rows,
+    Grid,
+    PriorityGrid,
+    VerticalHalves,
+    HorizontalHalves,
+    CustomGrid,
+    CustomCanvas,
+}
+
+pub fn LayoutKind.to_json_str(k: LayoutKind) -> str {
+    match k {
+        .Blank => "blank",
+        .Focus => "focus",
+        .Columns => "columns",
+        .Rows => "rows",
+        .Grid => "grid",
+        .PriorityGrid => "priority-grid",
+        .VerticalHalves => "vertical-halves",
+        .HorizontalHalves => "horizontal-halves",
+        .CustomGrid => "grid",
+        .CustomCanvas => "canvas",
+    }
+}
+
+pub fn LayoutKind.from_template_str(s: str) -> LayoutKind {
+    match s {
+        "blank" => .Blank,
+        "focus" => .Focus,
+        "columns" => .Columns,
+        "rows" => .Rows,
+        "grid" => .Grid,
+        "priority-grid" => .PriorityGrid,
+        "vertical-halves" => .VerticalHalves,
+        "horizontal-halves" => .HorizontalHalves,
+        _ => .Blank,
+    }
+}
+
+pub fn LayoutKind.display_name(k: LayoutKind) -> str {
+    match k {
+        .Blank => "无布局",
+        .Focus => "焦点",
+        .Columns => "列",
+        .Rows => "行",
+        .Grid => "网格",
+        .PriorityGrid => "“优先级”网格",
+        .VerticalHalves => "垂直二等分",
+        .HorizontalHalves => "水平二等分",
+        .CustomGrid => "自定义网格",
+        .CustomCanvas => "自定义画布",
+    }
+}
+
+pub fn LayoutKind.is_template(k: LayoutKind) -> bool {
+    match k {
+        .Blank | .Focus | .Columns | .Rows | .Grid | .PriorityGrid | .VerticalHalves | .HorizontalHalves => true,
+        .CustomGrid | .CustomCanvas => false,
+    }
+}
+
+// 重叠区域判定算法（完全对齐 PowerToys OverlappingZonesAlgorithm）
+@derive(Copy, Eq, Show)
+pub enum OverlapAlgorithm {
+    Smallest,
+    Largest,
+    Positional,
+    Cycle,
+}
+
+pub fn OverlapAlgorithm.from_i64(v: i64) -> OverlapAlgorithm {
+    match v {
+        0 => .Smallest,
+        1 => .Largest,
+        2 => .Positional,
+        3 => .Cycle,
+        _ => .Positional,
+    }
+}
+
+pub fn OverlapAlgorithm.to_i64(a: OverlapAlgorithm) -> i64 {
+    match a {
+        .Smallest => 0,
+        .Largest => 1,
+        .Positional => 2,
+        .Cycle => 3,
+    }
+}
+
+// 快捷键描述（对齐 PowerToys HotkeySettings）
+@derive(Copy, Eq, Show)
+pub struct Hotkey {
+    win: bool = false
+    ctrl: bool = false
+    alt: bool = false
+    shift: bool = false
+    code: i64 = 0
+}
+
+pub fn Hotkey.editor_default() -> Hotkey {
+    Hotkey { win: true, ctrl: false, alt: false, shift: false, code: 192 }
+}
+
+pub fn Hotkey.next_tab_default() -> Hotkey {
+    Hotkey { win: true, ctrl: false, alt: false, shift: false, code: 34 }
+}
+
+pub fn Hotkey.prev_tab_default() -> Hotkey {
+    Hotkey { win: true, ctrl: false, alt: false, shift: false, code: 33 }
+}
+
+pub fn Hotkey.rotation_default() -> Hotkey {
+    Hotkey { win: false, ctrl: false, alt: true, shift: false, code: 88 }
+}
+
+// 模板布局参数（对齐 layout-templates.json）
+@derive(Copy, Eq)
+pub struct TemplateLayout {
+    kind: LayoutKind = .Blank
+    show_spacing: bool = true
+    spacing: i64 = 4
+    zone_count: i64 = 3
+    sensitivity_radius: i64 = 20
+    hotkey_index: i64 = -1
+}
+
+// 网格信息（对齐 custom-layouts.json 中 type = "grid"）
+pub struct GridInfo {
+    rows: i64 = 1
+    columns: i64 = 1
+    rows_pct: Vec<i64> = Vec.new()
+    cols_pct: Vec<i64> = Vec.new()
+    cell_child_map: Vec<i64> = Vec.new()
+    show_spacing: bool = true
+    spacing: i64 = 4
+    sensitivity_radius: i64 = 20
+}
+
+pub fn GridInfo.clone_info(g: GridInfo) -> GridInfo {
+    GridInfo {
+        rows: g.rows,
+        columns: g.columns,
+        rows_pct: g.rows_pct.clone(),
+        cols_pct: g.cols_pct.clone(),
+        cell_child_map: g.cell_child_map.clone(),
+        show_spacing: g.show_spacing,
+        spacing: g.spacing,
+        sensitivity_radius: g.sensitivity_radius,
+    }
+}
+
+pub fn GridInfo.cell(g: GridInfo, r: i64, c: i64) -> i64 {
+    if r < 0 || r >= g.rows || c < 0 || c >= g.columns {
+        return -1
+    }
+    let idx = (r * g.columns + c).to_u64()
+    if idx < g.cell_child_map.len() { g.cell_child_map[idx] } else { -1 }
+}
+
+pub fn GridInfo.set_cell(mut g: GridInfo, r: i64, c: i64, val: i64) {
+    if r < 0 || r >= g.rows || c < 0 || c >= g.columns {
+        return
+    }
+    let idx = (r * g.columns + c).to_u64()
+    if idx < g.cell_child_map.len() {
+        g.cell_child_map[idx] = val
+    }
+}
+
+pub fn GridInfo.zone_count(g: GridInfo) -> i64 {
+    let max_id: i64 = -1
+    for i in 0..g.cell_child_map.len() {
+        if g.cell_child_map[i] > max_id {
+            max_id = g.cell_child_map[i]
+        }
+    }
+    if max_id < 0 { 0 } else { max_id + 1 }
+}
+
+// 自由画布单个区域（对齐 custom-layouts.json 中 type = "canvas"）
+@derive(Copy, Eq)
+pub struct CanvasZone {
+    x: i64 = 0
+    y: i64 = 0
+    width: i64 = 640
+    height: i64 = 480
+}
+
+pub struct CanvasInfo {
+    ref_width: i64 = 1920
+    ref_height: i64 = 1080
+    sensitivity_radius: i64 = 20
+    zones: Vec<CanvasZone> = Vec.new()
+}
+
+pub fn CanvasInfo.clone_info(c: CanvasInfo) -> CanvasInfo {
+    CanvasInfo {
+        ref_width: c.ref_width,
+        ref_height: c.ref_height,
+        sensitivity_radius: c.sensitivity_radius,
+        zones: c.zones.clone(),
+    }
+}
+
+// 自定义布局（Grid 或 Canvas）
+pub struct CustomLayout {
+    uuid: str = ""
+    name: str = ""
+    is_canvas: bool = false
+    grid: GridInfo = GridInfo {}
+    canvas: CanvasInfo = CanvasInfo {}
+    hotkey_index: i64 = -1
+}
+
+pub fn CustomLayout.clone_layout(l: CustomLayout) -> CustomLayout {
+    CustomLayout {
+        uuid: l.uuid.clone(),
+        name: l.name.clone(),
+        is_canvas: l.is_canvas,
+        grid: GridInfo.clone_info(l.grid),
+        canvas: CanvasInfo.clone_info(l.canvas),
+        hotkey_index: l.hotkey_index,
+    }
+}
+
+pub fn CustomLayout.zone_count(l: CustomLayout) -> i64 {
+    if l.is_canvas {
+        l.canvas.zones.len().to_i64()
+    } else {
+        GridInfo.zone_count(l.grid)
+    }
+}
+
+// 显示器标识与几何信息
+pub struct MonitorInfo {
+    id: str = ""
+    monitor: str = ""
+    monitor_instance: str = ""
+    serial_number: str = ""
+    monitor_number: i64 = 1
+    virtual_desktop: str = "{1B68C76D-39C5-4B62-B0E3-083D0EAC15CD}"
+    dpi: i64 = 96
+    work_rect: Rect = Rect {}
+    mon_rect: Rect = Rect {}
+    is_primary: bool = false
+}
+
+pub fn MonitorInfo.scale_pct(m: MonitorInfo) -> i64 {
+    if m.dpi <= 0 { 100 } else { (m.dpi * 100 + 48) / 96 }
+}
+
+pub fn MonitorInfo.clone_info(m: MonitorInfo) -> MonitorInfo {
+    MonitorInfo {
+        id: m.id.clone(),
+        monitor: m.monitor.clone(),
+        monitor_instance: m.monitor_instance.clone(),
+        serial_number: m.serial_number.clone(),
+        monitor_number: m.monitor_number,
+        virtual_desktop: m.virtual_desktop.clone(),
+        dpi: m.dpi,
+        work_rect: m.work_rect,
+        mon_rect: m.mon_rect,
+        is_primary: m.is_primary,
+    }
+}
+
+// 每个显示器当前应用的布局记录（对齐 applied-layouts.json）
+pub struct AppliedLayout {
+    monitor: str = ""
+    monitor_instance: str = ""
+    serial_number: str = ""
+    monitor_number: i64 = 0
+    virtual_desktop: str = ""
+    uuid: str = "{00000000-0000-0000-0000-000000000000}"
+    layout_type: str = "priority-grid"
+    show_spacing: bool = true
+    spacing: i64 = 4
+    zone_count: i64 = 3
+    sensitivity_radius: i64 = 20
+}
+
+pub fn AppliedLayout.clone_entry(a: AppliedLayout) -> AppliedLayout {
+    AppliedLayout {
+        monitor: a.monitor.clone(),
+        monitor_instance: a.monitor_instance.clone(),
+        serial_number: a.serial_number.clone(),
+        monitor_number: a.monitor_number,
+        virtual_desktop: a.virtual_desktop.clone(),
+        uuid: a.uuid.clone(),
+        layout_type: a.layout_type.clone(),
+        show_spacing: a.show_spacing,
+        spacing: a.spacing,
+        zone_count: a.zone_count,
+        sensitivity_radius: a.sensitivity_radius,
+    }
+}
+
+// 布局快捷键绑定（对齐 layout-hotkeys.json）
+pub struct LayoutHotkey {
+    uuid: str = ""
+    key: i64 = 0
+}
+
+// 窗口最后所在区域记录（对齐 app-zone-history.json）
+pub struct AppZoneRecord {
+    app_path: str = ""
+    zoneset_uuid: str = ""
+    monitor_instance: str = ""
+    serial_number: str = ""
+    monitor_number: i64 = 0
+    zone_indices: Vec<i64> = Vec.new()
+}
+
+// 全部设置项（100% 对齐 PowerToys FancyZones settings.json）
+pub struct Settings {
+    shift_drag: bool = true
+    mouse_switch: bool = false
+    mouse_middle_span: bool = false
+    mouse_wheel_layout_switch: bool = false
+    override_snap_hotkeys: bool = false
+    move_window_across_monitors: bool = false
+    move_windows_based_on_position: bool = false
+    overlapping_zones_algorithm: i64 = 2
+    display_or_workarea_change_move: bool = true
+    zone_set_change_move: bool = true
+    app_last_zone_move: bool = false
+    open_window_on_active_monitor: bool = false
+    restore_size: bool = false
+    quick_layout_switch: bool = true
+    flash_zones_on_quick_switch: bool = true
+    use_cursorpos_editor_screen: bool = true
+    show_on_all_monitors: bool = false
+    span_zones_across_monitors: bool = false
+    make_dragged_window_transparent: bool = false
+    allow_popup_window_snap: bool = false
+    allow_child_window_snap: bool = false
+    disable_round_corners_on_snap: bool = false
+    zone_highlight_color: str = "#0078D7"
+    zone_border_color: str = "#FFFFFF"
+    zone_color: str = "#F5FCFF"
+    zone_number_color: str = "#000000"
+    highlight_opacity: i64 = 50
+    system_theme: bool = true
+    dark_theme: bool = false
+    show_zone_number: bool = true
+    layout_name_label_enabled: bool = true
+    layout_name_label_placement: i64 = 1
+    layout_name_label_text_color: str = "#FFFFFF"
+    layout_name_label_bg_color: str = "#262626"
+    layout_name_label_font_size: i64 = 36
+    layout_name_label_padding: i64 = 12
+    layout_name_label_duration: i64 = 1500
+    editor_hotkey: Hotkey = Hotkey { win: true, ctrl: false, alt: false, shift: false, code: 192 }
+    window_switching: bool = true
+    next_tab_hotkey: Hotkey = Hotkey { win: true, ctrl: false, alt: false, shift: false, code: 34 }
+    prev_tab_hotkey: Hotkey = Hotkey { win: true, ctrl: false, alt: false, shift: false, code: 33 }
+    monitor_rotation: bool = false
+    monitor_rotation_hotkey: Hotkey = Hotkey { win: false, ctrl: false, alt: true, shift: false, code: 88 }
+    excluded_apps: str = ""
+}
+
+pub fn Settings.clone_settings(s: Settings) -> Settings {
+    Settings {
+        shift_drag: s.shift_drag,
+        mouse_switch: s.mouse_switch,
+        mouse_middle_span: s.mouse_middle_span,
+        mouse_wheel_layout_switch: s.mouse_wheel_layout_switch,
+        override_snap_hotkeys: s.override_snap_hotkeys,
+        move_window_across_monitors: s.move_window_across_monitors,
+        move_windows_based_on_position: s.move_windows_based_on_position,
+        overlapping_zones_algorithm: s.overlapping_zones_algorithm,
+        display_or_workarea_change_move: s.display_or_workarea_change_move,
+        zone_set_change_move: s.zone_set_change_move,
+        app_last_zone_move: s.app_last_zone_move,
+        open_window_on_active_monitor: s.open_window_on_active_monitor,
+        restore_size: s.restore_size,
+        quick_layout_switch: s.quick_layout_switch,
+        flash_zones_on_quick_switch: s.flash_zones_on_quick_switch,
+        use_cursorpos_editor_screen: s.use_cursorpos_editor_screen,
+        show_on_all_monitors: s.show_on_all_monitors,
+        span_zones_across_monitors: s.span_zones_across_monitors,
+        make_dragged_window_transparent: s.make_dragged_window_transparent,
+        allow_popup_window_snap: s.allow_popup_window_snap,
+        allow_child_window_snap: s.allow_child_window_snap,
+        disable_round_corners_on_snap: s.disable_round_corners_on_snap,
+        zone_highlight_color: s.zone_highlight_color.clone(),
+        zone_border_color: s.zone_border_color.clone(),
+        zone_color: s.zone_color.clone(),
+        zone_number_color: s.zone_number_color.clone(),
+        highlight_opacity: s.highlight_opacity,
+        system_theme: s.system_theme,
+        dark_theme: s.dark_theme,
+        show_zone_number: s.show_zone_number,
+        layout_name_label_enabled: s.layout_name_label_enabled,
+        layout_name_label_placement: s.layout_name_label_placement,
+        layout_name_label_text_color: s.layout_name_label_text_color.clone(),
+        layout_name_label_bg_color: s.layout_name_label_bg_color.clone(),
+        layout_name_label_font_size: s.layout_name_label_font_size,
+        layout_name_label_padding: s.layout_name_label_padding,
+        layout_name_label_duration: s.layout_name_label_duration,
+        editor_hotkey: s.editor_hotkey,
+        window_switching: s.window_switching,
+        next_tab_hotkey: s.next_tab_hotkey,
+        prev_tab_hotkey: s.prev_tab_hotkey,
+        monitor_rotation: s.monitor_rotation,
+        monitor_rotation_hotkey: s.monitor_rotation_hotkey,
+        excluded_apps: s.excluded_apps.clone(),
+    }
+}
+
+// 十六进制颜色字符串解析（如 "#0078D7" -> 0x0078D7）
+pub fn parse_hex_color(s: str, fallback: u32) -> u32 {
+    let trimmed = s.trim()
+    let start: u64 = if trimmed.starts_with("#") { 1 } else { 0 }
+    let len = trimmed.len()
+    if len < start + 6 {
+        return fallback
+    }
+    let acc: u32 = 0
+    for i in 0..6u64 {
+        let b = trimmed.byte(start + i)
+        let d: u32 = if b >= '0' && b <= '9' {
+            (b - '0').to_u32()
+        } else if b >= 'a' && b <= 'f' {
+            (b - 'a' + 10).to_u32()
+        } else if b >= 'A' && b <= 'F' {
+            (b - 'A' + 10).to_u32()
+        } else {
+            return fallback
+        }
+        acc = (acc << 4) | d
+    }
+    acc
+}
+
+pub fn format_hex_color(rgb: u32) -> str {
+    let hex = "0123456789ABCDEF"
+    let b = std.bytes.Bytes.with_capacity(7)
+    b.push_byte('#')
+    for i in 0..6u64 {
+        let shift = (5 - i) * 4
+        let nibble = ((rgb >> shift.to_u32()) & 15u32).to_u64()
+        b.push_byte(hex.byte(nibble))
+    }
+    b.to_str() catch { _ => "#0078D7" }
+}

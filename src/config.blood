@@ -1,0 +1,600 @@
+namespace blood_fancyzones
+
+// 向 Bytes 缓冲区追加一个合法 JSON 转义字符串（含双引号）
+pub fn push_json_str(mut out: std.bytes.Bytes, s: str) {
+    out.push_byte('"')
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b == '"' {
+            out.push_str("\\\"")
+        } else if b == '\\' {
+            out.push_str("\\\\")
+        } else if b == '\n' {
+            out.push_str("\\n")
+        } else if b == '\r' {
+            out.push_str("\\r")
+        } else if b == '\t' {
+            out.push_str("\\t")
+        } else if b < 32u8 {
+            out.push_str(" ")
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.push_byte('"')
+}
+
+fn push_bool(mut out: std.bytes.Bytes, v: bool) {
+    if v { out.push_str("true") } else { out.push_str("false") }
+}
+
+fn push_hotkey_json(mut out: std.bytes.Bytes, hk: Hotkey) {
+    out.push_str("{\"value\":{\"win\":")
+    push_bool(mut out, hk.win)
+    out.push_str(",\"ctrl\":")
+    push_bool(mut out, hk.ctrl)
+    out.push_str(",\"alt\":")
+    push_bool(mut out, hk.alt)
+    out.push_str(",\"shift\":")
+    push_bool(mut out, hk.shift)
+    out.push_str(",\"code\":")
+    out.push_i64(hk.code)
+    out.push_str(",\"key\":\"\"}}")
+}
+
+fn parse_hotkey_prop(props: std.json.Cursor, key: str, fallback: Hotkey) -> Hotkey {
+    let opt = props.opt_field(key) catch { _ => .None }
+    let .Some(wrapper) = opt else { return fallback }
+    let vopt = wrapper.opt_field("value") catch { _ => .None }
+    let .Some(v) = vopt else { return fallback }
+    let win = v.bool_or("win", fallback.win) catch { _ => fallback.win }
+    let ctrl = v.bool_or("ctrl", fallback.ctrl) catch { _ => fallback.ctrl }
+    let alt = v.bool_or("alt", fallback.alt) catch { _ => fallback.alt }
+    let shift = v.bool_or("shift", fallback.shift) catch { _ => fallback.shift }
+    let code = v.i64_or("code", fallback.code) catch { _ => fallback.code }
+    Hotkey { win, ctrl, alt, shift, code }
+}
+
+fn prop_bool(props: std.json.Cursor, key: str, fallback: bool) -> bool {
+    let opt = props.opt_field(key) catch { _ => .None }
+    let .Some(w) = opt else { return fallback }
+    w.bool_or("value", fallback) catch { _ => fallback }
+}
+
+fn prop_i64(props: std.json.Cursor, key: str, fallback: i64) -> i64 {
+    let opt = props.opt_field(key) catch { _ => .None }
+    let .Some(w) = opt else { return fallback }
+    w.i64_or("value", fallback) catch { _ => fallback }
+}
+
+fn prop_str(props: std.json.Cursor, key: str, fallback: str) -> str {
+    let opt = props.opt_field(key) catch { _ => .None }
+    let .Some(w) = opt else { return fallback.clone() }
+    w.str_or("value", fallback) catch { _ => fallback.clone() }
+}
+
+// 解析 PowerToys FancyZones settings.json
+pub fn parse_settings_json(raw: str) -> Settings {
+    let s = Settings {}
+    if raw.trim().is_empty() { return s }
+    let cur = std.json.Cursor.new(std.bytes.of_str(raw).view_of())
+    let p_opt = cur.opt_field("properties") catch { _ => .None }
+    let .Some(p) = p_opt else { return s }
+    s.shift_drag = prop_bool(p, "fancyzones_shiftDrag", s.shift_drag)
+    s.mouse_switch = prop_bool(p, "fancyzones_mouseSwitch", s.mouse_switch)
+    s.mouse_middle_span = prop_bool(p, "fancyzones_mouseMiddleClickSpanningMultipleZones", s.mouse_middle_span)
+    s.mouse_wheel_layout_switch = prop_bool(p, "fancyzones_mouseWheelLayoutSwitch", s.mouse_wheel_layout_switch)
+    s.override_snap_hotkeys = prop_bool(p, "fancyzones_overrideSnapHotkeys", s.override_snap_hotkeys)
+    s.move_window_across_monitors = prop_bool(p, "fancyzones_moveWindowAcrossMonitors", s.move_window_across_monitors)
+    s.move_windows_based_on_position = prop_bool(p, "fancyzones_moveWindowsBasedOnPosition", s.move_windows_based_on_position)
+    s.overlapping_zones_algorithm = prop_i64(p, "fancyzones_overlappingZonesAlgorithm", s.overlapping_zones_algorithm)
+    s.display_or_workarea_change_move = prop_bool(p, "fancyzones_displayOrWorkAreaChange_moveWindows", s.display_or_workarea_change_move)
+    s.zone_set_change_move = prop_bool(p, "fancyzones_zoneSetChange_moveWindows", s.zone_set_change_move)
+    s.app_last_zone_move = prop_bool(p, "fancyzones_appLastZone_moveWindows", s.app_last_zone_move)
+    s.open_window_on_active_monitor = prop_bool(p, "fancyzones_openWindowOnActiveMonitor", s.open_window_on_active_monitor)
+    s.restore_size = prop_bool(p, "fancyzones_restoreSize", s.restore_size)
+    s.quick_layout_switch = prop_bool(p, "fancyzones_quickLayoutSwitch", s.quick_layout_switch)
+    s.flash_zones_on_quick_switch = prop_bool(p, "fancyzones_flashZonesOnQuickSwitch", s.flash_zones_on_quick_switch)
+    s.use_cursorpos_editor_screen = prop_bool(p, "use_cursorpos_editor_startupscreen", s.use_cursorpos_editor_screen)
+    s.show_on_all_monitors = prop_bool(p, "fancyzones_show_on_all_monitors", s.show_on_all_monitors)
+    s.span_zones_across_monitors = prop_bool(p, "fancyzones_span_zones_across_monitors", s.span_zones_across_monitors)
+    s.make_dragged_window_transparent = prop_bool(p, "fancyzones_makeDraggedWindowTransparent", s.make_dragged_window_transparent)
+    s.allow_popup_window_snap = prop_bool(p, "fancyzones_allowPopupWindowSnap", s.allow_popup_window_snap)
+    s.allow_child_window_snap = prop_bool(p, "fancyzones_allowChildWindowSnap", s.allow_child_window_snap)
+    s.disable_round_corners_on_snap = prop_bool(p, "fancyzones_disableRoundCornersOnSnap", s.disable_round_corners_on_snap)
+    s.zone_highlight_color = prop_str(p, "fancyzones_zoneHighlightColor", s.zone_highlight_color)
+    s.zone_border_color = prop_str(p, "fancyzones_zoneBorderColor", s.zone_border_color)
+    s.zone_color = prop_str(p, "fancyzones_zoneColor", s.zone_color)
+    s.zone_number_color = prop_str(p, "fancyzones_zoneNumberColor", s.zone_number_color)
+    s.highlight_opacity = std.num.clamp(prop_i64(p, "fancyzones_highlight_opacity", s.highlight_opacity), 0i64, 100i64)
+    s.system_theme = prop_bool(p, "fancyzones_systemTheme", s.system_theme)
+    s.dark_theme = prop_bool(p, "blood_darkTheme", s.dark_theme)
+    s.show_zone_number = prop_bool(p, "fancyzones_showZoneNumber", s.show_zone_number)
+    s.layout_name_label_enabled = prop_bool(p, "fancyzones_layoutNameLabelEnabled", s.layout_name_label_enabled)
+    s.layout_name_label_placement = prop_i64(p, "fancyzones_layoutNameLabelPlacement", s.layout_name_label_placement)
+    s.layout_name_label_text_color = prop_str(p, "fancyzones_layoutNameLabelTextColor", s.layout_name_label_text_color)
+    s.layout_name_label_bg_color = prop_str(p, "fancyzones_layoutNameLabelBackgroundColor", s.layout_name_label_bg_color)
+    s.layout_name_label_font_size = std.num.clamp(prop_i64(p, "fancyzones_layoutNameLabelFontSize", s.layout_name_label_font_size), 12i64, 96i64)
+    s.layout_name_label_padding = std.num.clamp(prop_i64(p, "fancyzones_layoutNameLabelPadding", s.layout_name_label_padding), 0i64, 64i64)
+    s.layout_name_label_duration = std.num.clamp(prop_i64(p, "fancyzones_layoutNameLabelDuration", s.layout_name_label_duration), 200i64, 10000i64)
+    s.editor_hotkey = parse_hotkey_prop(p, "fancyzones_editor_hotkey", s.editor_hotkey)
+    s.window_switching = prop_bool(p, "fancyzones_windowSwitching", s.window_switching)
+    s.next_tab_hotkey = parse_hotkey_prop(p, "fancyzones_nextTab_hotkey", s.next_tab_hotkey)
+    s.prev_tab_hotkey = parse_hotkey_prop(p, "fancyzones_prevTab_hotkey", s.prev_tab_hotkey)
+    s.monitor_rotation = prop_bool(p, "fancyzones_monitorRotation", s.monitor_rotation)
+    s.monitor_rotation_hotkey = parse_hotkey_prop(p, "fancyzones_monitorRotation_hotkey", s.monitor_rotation_hotkey)
+    s.excluded_apps = prop_str(p, "fancyzones_excluded_apps", s.excluded_apps)
+    s
+}
+
+// 序列化为 PowerToys FancyZones settings.json
+pub fn serialize_settings_json(s: Settings) -> str {
+    let o = std.bytes.Bytes.with_capacity(1536)
+    o.push_str("{\"properties\":{")
+    o.push_str("\"fancyzones_shiftDrag\":{\"value\":")
+    push_bool(mut o, s.shift_drag)
+    o.push_str("},")
+    o.push_str("\"fancyzones_mouseSwitch\":{\"value\":")
+    push_bool(mut o, s.mouse_switch)
+    o.push_str("},")
+    o.push_str("\"fancyzones_mouseMiddleClickSpanningMultipleZones\":{\"value\":")
+    push_bool(mut o, s.mouse_middle_span)
+    o.push_str("},")
+    o.push_str("\"fancyzones_mouseWheelLayoutSwitch\":{\"value\":")
+    push_bool(mut o, s.mouse_wheel_layout_switch)
+    o.push_str("},")
+    o.push_str("\"fancyzones_overrideSnapHotkeys\":{\"value\":")
+    push_bool(mut o, s.override_snap_hotkeys)
+    o.push_str("},")
+    o.push_str("\"fancyzones_moveWindowAcrossMonitors\":{\"value\":")
+    push_bool(mut o, s.move_window_across_monitors)
+    o.push_str("},")
+    o.push_str("\"fancyzones_moveWindowsBasedOnPosition\":{\"value\":")
+    push_bool(mut o, s.move_windows_based_on_position)
+    o.push_str("},")
+    o.push_str("\"fancyzones_overlappingZonesAlgorithm\":{\"value\":")
+    o.push_i64(s.overlapping_zones_algorithm)
+    o.push_str("},")
+    o.push_str("\"fancyzones_displayOrWorkAreaChange_moveWindows\":{\"value\":")
+    push_bool(mut o, s.display_or_workarea_change_move)
+    o.push_str("},")
+    o.push_str("\"fancyzones_zoneSetChange_moveWindows\":{\"value\":")
+    push_bool(mut o, s.zone_set_change_move)
+    o.push_str("},")
+    o.push_str("\"fancyzones_appLastZone_moveWindows\":{\"value\":")
+    push_bool(mut o, s.app_last_zone_move)
+    o.push_str("},")
+    o.push_str("\"fancyzones_openWindowOnActiveMonitor\":{\"value\":")
+    push_bool(mut o, s.open_window_on_active_monitor)
+    o.push_str("},")
+    o.push_str("\"fancyzones_restoreSize\":{\"value\":")
+    push_bool(mut o, s.restore_size)
+    o.push_str("},")
+    o.push_str("\"fancyzones_quickLayoutSwitch\":{\"value\":")
+    push_bool(mut o, s.quick_layout_switch)
+    o.push_str("},")
+    o.push_str("\"fancyzones_flashZonesOnQuickSwitch\":{\"value\":")
+    push_bool(mut o, s.flash_zones_on_quick_switch)
+    o.push_str("},")
+    o.push_str("\"use_cursorpos_editor_startupscreen\":{\"value\":")
+    push_bool(mut o, s.use_cursorpos_editor_screen)
+    o.push_str("},")
+    o.push_str("\"fancyzones_show_on_all_monitors\":{\"value\":")
+    push_bool(mut o, s.show_on_all_monitors)
+    o.push_str("},")
+    o.push_str("\"fancyzones_span_zones_across_monitors\":{\"value\":")
+    push_bool(mut o, s.span_zones_across_monitors)
+    o.push_str("},")
+    o.push_str("\"fancyzones_makeDraggedWindowTransparent\":{\"value\":")
+    push_bool(mut o, s.make_dragged_window_transparent)
+    o.push_str("},")
+    o.push_str("\"fancyzones_allowPopupWindowSnap\":{\"value\":")
+    push_bool(mut o, s.allow_popup_window_snap)
+    o.push_str("},")
+    o.push_str("\"fancyzones_allowChildWindowSnap\":{\"value\":")
+    push_bool(mut o, s.allow_child_window_snap)
+    o.push_str("},")
+    o.push_str("\"fancyzones_disableRoundCornersOnSnap\":{\"value\":")
+    push_bool(mut o, s.disable_round_corners_on_snap)
+    o.push_str("},")
+    o.push_str("\"fancyzones_zoneHighlightColor\":{\"value\":")
+    push_json_str(mut o, s.zone_highlight_color)
+    o.push_str("},")
+    o.push_str("\"fancyzones_highlight_opacity\":{\"value\":")
+    o.push_i64(s.highlight_opacity)
+    o.push_str("},")
+    o.push_str("\"fancyzones_zoneBorderColor\":{\"value\":")
+    push_json_str(mut o, s.zone_border_color)
+    o.push_str("},")
+    o.push_str("\"fancyzones_zoneColor\":{\"value\":")
+    push_json_str(mut o, s.zone_color)
+    o.push_str("},")
+    o.push_str("\"fancyzones_zoneNumberColor\":{\"value\":")
+    push_json_str(mut o, s.zone_number_color)
+    o.push_str("},")
+    o.push_str("\"fancyzones_systemTheme\":{\"value\":")
+    push_bool(mut o, s.system_theme)
+    o.push_str("},")
+    o.push_str("\"blood_darkTheme\":{\"value\":")
+    push_bool(mut o, s.dark_theme)
+    o.push_str("},")
+    o.push_str("\"fancyzones_showZoneNumber\":{\"value\":")
+    push_bool(mut o, s.show_zone_number)
+    o.push_str("},")
+    o.push_str("\"fancyzones_layoutNameLabelEnabled\":{\"value\":")
+    push_bool(mut o, s.layout_name_label_enabled)
+    o.push_str("},")
+    o.push_str("\"fancyzones_layoutNameLabelPlacement\":{\"value\":")
+    o.push_i64(s.layout_name_label_placement)
+    o.push_str("},")
+    o.push_str("\"fancyzones_layoutNameLabelTextColor\":{\"value\":")
+    push_json_str(mut o, s.layout_name_label_text_color)
+    o.push_str("},")
+    o.push_str("\"fancyzones_layoutNameLabelBackgroundColor\":{\"value\":")
+    push_json_str(mut o, s.layout_name_label_bg_color)
+    o.push_str("},")
+    o.push_str("\"fancyzones_layoutNameLabelFontSize\":{\"value\":")
+    o.push_i64(s.layout_name_label_font_size)
+    o.push_str("},")
+    o.push_str("\"fancyzones_layoutNameLabelPadding\":{\"value\":")
+    o.push_i64(s.layout_name_label_padding)
+    o.push_str("},")
+    o.push_str("\"fancyzones_layoutNameLabelDuration\":{\"value\":")
+    o.push_i64(s.layout_name_label_duration)
+    o.push_str("},")
+    o.push_str("\"fancyzones_editor_hotkey\":")
+    push_hotkey_json(mut o, s.editor_hotkey)
+    o.push_str(",")
+    o.push_str("\"fancyzones_windowSwitching\":{\"value\":")
+    push_bool(mut o, s.window_switching)
+    o.push_str("},")
+    o.push_str("\"fancyzones_nextTab_hotkey\":")
+    push_hotkey_json(mut o, s.next_tab_hotkey)
+    o.push_str(",")
+    o.push_str("\"fancyzones_prevTab_hotkey\":")
+    push_hotkey_json(mut o, s.prev_tab_hotkey)
+    o.push_str(",")
+    o.push_str("\"fancyzones_monitorRotation\":{\"value\":")
+    push_bool(mut o, s.monitor_rotation)
+    o.push_str("},")
+    o.push_str("\"fancyzones_monitorRotation_hotkey\":")
+    push_hotkey_json(mut o, s.monitor_rotation_hotkey)
+    o.push_str(",")
+    o.push_str("\"fancyzones_excluded_apps\":{\"value\":")
+    push_json_str(mut o, s.excluded_apps)
+    o.push_str("}")
+    o.push_str("},\"name\":\"FancyZones\",\"version\":\"1.0\"}")
+    o.to_str() catch { _ => "{}" }
+}
+
+// 解析 layout-templates.json
+pub fn parse_templates_json(raw: str) -> Vec<TemplateLayout> {
+    let out = default_templates()
+    if raw.trim().is_empty() { return out }
+    let cur = std.json.Cursor.new(std.bytes.of_str(raw).view_of())
+    let arr_opt = cur.opt_field("layout-templates") catch { _ => .None }
+    let .Some(arr) = arr_opt else { return out }
+    loop () {
+        let elem_opt = arr.next_elem() catch { _ => .None }
+        let .Some(elem) = elem_opt else { break }
+        let tstr = elem.str_or("type", "") catch { _ => "" }
+        let kind = LayoutKind.from_template_str(tstr)
+        let show_sp = elem.bool_or("show-spacing", true) catch { _ => true }
+        let sp = elem.i64_or("spacing", 16) catch { _ => 16 }
+        let zc = elem.i64_or("zone-count", 3) catch { _ => 3 }
+        let sr = elem.i64_or("sensitivity-radius", 20) catch { _ => 20 }
+        let hk = elem.i64_or("hotkey-index", -1) catch { _ => -1 }
+        for i in 0..out.len() {
+            if out[i].kind == kind {
+                out[i] = TemplateLayout {
+                    kind,
+                    show_spacing: show_sp,
+                    spacing: std.num.clamp(sp, -200i64, 500i64),
+                    zone_count: if kind == .Blank { 0 } else { std.num.clamp(zc, 1i64, 128i64) },
+                    sensitivity_radius: std.num.clamp(sr, 0i64, 500i64),
+                    hotkey_index: hk,
+                }
+            }
+        }
+    }
+    out
+}
+
+pub fn serialize_templates_json(templates: [TemplateLayout]) -> str {
+    let o = std.bytes.Bytes.with_capacity(1024)
+    o.push_str("{\n  \"layout-templates\": [\n")
+    for i in 0..templates.len() {
+        let t = templates[i]
+        o.push_str("    {\n      \"type\": ")
+        push_json_str(mut o, t.kind.to_json_str())
+        o.push_str(",\n      \"show-spacing\": ")
+        push_bool(mut o, t.show_spacing)
+        o.push_str(",\n      \"spacing\": ")
+        o.push_i64(t.spacing)
+        o.push_str(",\n      \"zone-count\": ")
+        o.push_i64(t.zone_count)
+        o.push_str(",\n      \"sensitivity-radius\": ")
+        o.push_i64(t.sensitivity_radius)
+        o.push_str("\n    }")
+        if i + 1 < templates.len() { o.push_str(",") }
+        o.push_str("\n")
+    }
+    o.push_str("  ]\n}\n")
+    o.to_str() catch { _ => "{}" }
+}
+
+// 解析 custom-layouts.json
+pub fn parse_custom_layouts_json(raw: str) -> Vec<CustomLayout> {
+    let out: Vec<CustomLayout> = Vec.new()
+    if raw.trim().is_empty() { return out }
+    let cur = std.json.Cursor.new(std.bytes.of_str(raw).view_of())
+    let arr_opt = cur.opt_field("custom-layouts") catch { _ => .None }
+    let .Some(arr) = arr_opt else { return out }
+    loop () {
+        let elem_opt = arr.next_elem() catch { _ => .None }
+        let .Some(elem) = elem_opt else { break }
+        let uuid = elem.str_or("uuid", "") catch { _ => "" }
+        let name = elem.str_or("name", "自定义布局") catch { _ => "自定义布局" }
+        let typ = elem.str_or("type", "grid") catch { _ => "grid" }
+        let info_opt = elem.opt_field("info") catch { _ => .None }
+        let .Some(info) = info_opt else { continue }
+        if typ == "canvas" {
+            let rw = info.i64_or("ref-width", 1920) catch { _ => 1920 }
+            let rh = info.i64_or("ref-height", 1080) catch { _ => 1080 }
+            let sr = info.i64_or("sensitivity-radius", 20) catch { _ => 20 }
+            let zones: Vec<CanvasZone> = Vec.new()
+            let zarr_opt = info.opt_field("zones") catch { _ => .None }
+            if zarr_opt is .Some(zarr_ro) {
+                let zarr = zarr_ro
+                loop () {
+                    let ze_opt = zarr.next_elem() catch { _ => .None }
+                    let .Some(ze) = ze_opt else { break }
+                    let x = ze.i64_or("X", 0) catch { _ => 0 }
+                    let y = ze.i64_or("Y", 0) catch { _ => 0 }
+                    let w = ze.i64_or("width", 640) catch { _ => 640 }
+                    let h = ze.i64_or("height", 480) catch { _ => 480 }
+                    zones.push(CanvasZone { x, y, width: w, height: h })
+                }
+            }
+            out.push(CustomLayout {
+                uuid, name, is_canvas: true,
+                grid: GridInfo {},
+                canvas: CanvasInfo { ref_width: rw, ref_height: rh, sensitivity_radius: sr, zones },
+                hotkey_index: -1,
+            })
+        } else {
+            let rows = info.i64_or("rows", 1) catch { _ => 1 }
+            let cols = info.i64_or("columns", 1) catch { _ => 1 }
+            let rows_pct: Vec<i64> = Vec.new()
+            let rpa_opt = info.opt_field("rows-percentage") catch { _ => .None }
+            if rpa_opt is .Some(rpa_ro) {
+                let rpa = rpa_ro
+                loop () {
+                    let v_opt = rpa.next_elem() catch { _ => .None }
+                    let .Some(v) = v_opt else { break }
+                    let n = v.as_i64() catch { _ => 0 }
+                    rows_pct.push(n)
+                }
+            }
+            let cols_pct: Vec<i64> = Vec.new()
+            let cpa_opt = info.opt_field("columns-percentage") catch { _ => .None }
+            if cpa_opt is .Some(cpa_ro) {
+                let cpa = cpa_ro
+                loop () {
+                    let v_opt = cpa.next_elem() catch { _ => .None }
+                    let .Some(v) = v_opt else { break }
+                    let n = v.as_i64() catch { _ => 0 }
+                    cols_pct.push(n)
+                }
+            }
+            let map: Vec<i64> = Vec.new()
+            let ma_opt = info.opt_field("cell-child-map") catch { _ => .None }
+            if ma_opt is .Some(ma_ro) {
+                let ma = ma_ro
+                loop () {
+                    let row_opt = ma.next_elem() catch { _ => .None }
+                    let .Some(row_c_ro) = row_opt else { break }
+                    let row_c = row_c_ro
+                    loop () {
+                        let cell_opt = row_c.next_elem() catch { _ => .None }
+                        let .Some(cell_c) = cell_opt else { break }
+                        let id = cell_c.as_i64() catch { _ => 0 }
+                        map.push(id)
+                    }
+                }
+            }
+            let show_sp = info.bool_or("show-spacing", true) catch { _ => true }
+            let sp = info.i64_or("spacing", 16) catch { _ => 16 }
+            let sr = info.i64_or("sensitivity-radius", 20) catch { _ => 20 }
+            if rows >= 1 && cols >= 1 && map.len().to_i64() == rows * cols {
+                if rows_pct.len().to_i64() != rows { rows_pct = equal_percentages(rows) }
+                if cols_pct.len().to_i64() != cols { cols_pct = equal_percentages(cols) }
+                out.push(CustomLayout {
+                    uuid, name, is_canvas: false,
+                    grid: GridInfo { rows, columns: cols, rows_pct, cols_pct, cell_child_map: map, show_spacing: show_sp, spacing: sp, sensitivity_radius: sr },
+                    canvas: CanvasInfo {},
+                    hotkey_index: -1,
+                })
+            }
+        }
+    }
+    out
+}
+
+pub fn serialize_custom_layouts_json(layouts: [CustomLayout]) -> str {
+    let o = std.bytes.Bytes.with_capacity(2048)
+    o.push_str("{\n  \"custom-layouts\": [\n")
+    for i in 0..layouts.len() {
+        let l = layouts[i]
+        o.push_str("    {\n      \"uuid\": ")
+        push_json_str(mut o, l.uuid)
+        o.push_str(",\n      \"name\": ")
+        push_json_str(mut o, l.name)
+        if l.is_canvas {
+            o.push_str(",\n      \"type\": \"canvas\",\n      \"info\": {\n")
+            o.push_str("        \"ref-width\": ")
+            o.push_i64(l.canvas.ref_width)
+            o.push_str(",\n        \"ref-height\": ")
+            o.push_i64(l.canvas.ref_height)
+            o.push_str(",\n        \"zones\": [")
+            for z in 0..l.canvas.zones.len() {
+                let cz = l.canvas.zones[z]
+                o.push_str("\n          { \"X\": ")
+                o.push_i64(cz.x)
+                o.push_str(", \"Y\": ")
+                o.push_i64(cz.y)
+                o.push_str(", \"width\": ")
+                o.push_i64(cz.width)
+                o.push_str(", \"height\": ")
+                o.push_i64(cz.height)
+                o.push_str(" }")
+                if z + 1 < l.canvas.zones.len() { o.push_str(",") }
+            }
+            if l.canvas.zones.len() > 0 { o.push_str("\n        ") }
+            o.push_str("],\n        \"sensitivity-radius\": ")
+            o.push_i64(l.canvas.sensitivity_radius)
+            o.push_str("\n      }\n    }")
+        } else {
+            o.push_str(",\n      \"type\": \"grid\",\n      \"info\": {\n")
+            o.push_str("        \"rows\": ")
+            o.push_i64(l.grid.rows)
+            o.push_str(",\n        \"columns\": ")
+            o.push_i64(l.grid.columns)
+            o.push_str(",\n        \"rows-percentage\": [")
+            for r in 0..l.grid.rows_pct.len() {
+                o.push_i64(l.grid.rows_pct[r])
+                if r + 1 < l.grid.rows_pct.len() { o.push_str(", ") }
+            }
+            o.push_str("],\n        \"columns-percentage\": [")
+            for c in 0..l.grid.cols_pct.len() {
+                o.push_i64(l.grid.cols_pct[c])
+                if c + 1 < l.grid.cols_pct.len() { o.push_str(", ") }
+            }
+            o.push_str("],\n        \"cell-child-map\": [")
+            for r in 0..l.grid.rows {
+                o.push_str("[")
+                for c in 0..l.grid.columns {
+                    o.push_i64(GridInfo.cell(l.grid, r, c))
+                    if c + 1 < l.grid.columns { o.push_str(", ") }
+                }
+                o.push_str("]")
+                if r + 1 < l.grid.rows { o.push_str(", ") }
+            }
+            o.push_str("],\n        \"show-spacing\": ")
+            push_bool(mut o, l.grid.show_spacing)
+            o.push_str(",\n        \"spacing\": ")
+            o.push_i64(l.grid.spacing)
+            o.push_str(",\n        \"sensitivity-radius\": ")
+            o.push_i64(l.grid.sensitivity_radius)
+            o.push_str("\n      }\n    }")
+        }
+        if i + 1 < layouts.len() { o.push_str(",") }
+        o.push_str("\n")
+    }
+    o.push_str("  ]\n}\n")
+    o.to_str() catch { _ => "{}" }
+}
+
+// 解析 applied-layouts.json
+pub fn parse_applied_layouts_json(raw: str) -> Vec<AppliedLayout> {
+    let out: Vec<AppliedLayout> = Vec.new()
+    if raw.trim().is_empty() { return out }
+    let cur = std.json.Cursor.new(std.bytes.of_str(raw).view_of())
+    let arr_opt = cur.opt_field("applied-layouts") catch { _ => .None }
+    let .Some(arr) = arr_opt else { return out }
+    loop () {
+        let elem_opt = arr.next_elem() catch { _ => .None }
+        let .Some(elem) = elem_opt else { break }
+        let dev_opt = elem.opt_field("device") catch { _ => .None }
+        let app_opt = elem.opt_field("applied-layout") catch { _ => .None }
+        let .Some(dev) = dev_opt else { continue }
+        let .Some(app) = app_opt else { continue }
+        out.push(AppliedLayout {
+            monitor: dev.str_or("monitor", "") catch { _ => "" },
+            monitor_instance: dev.str_or("monitor-instance", "") catch { _ => "" },
+            serial_number: dev.str_or("serial-number", "") catch { _ => "" },
+            monitor_number: dev.i64_or("monitor-number", 0) catch { _ => 0 },
+            virtual_desktop: dev.str_or("virtual-desktop", "") catch { _ => "" },
+            uuid: app.str_or("uuid", "{00000000-0000-0000-0000-000000000000}") catch { _ => "{00000000-0000-0000-0000-000000000000}" },
+            layout_type: app.str_or("type", "priority-grid") catch { _ => "priority-grid" },
+            show_spacing: app.bool_or("show-spacing", true) catch { _ => true },
+            spacing: app.i64_or("spacing", 16) catch { _ => 16 },
+            zone_count: app.i64_or("zone-count", 3) catch { _ => 3 },
+            sensitivity_radius: app.i64_or("sensitivity-radius", 20) catch { _ => 20 },
+        })
+    }
+    out
+}
+
+pub fn serialize_applied_layouts_json(entries: [AppliedLayout]) -> str {
+    let o = std.bytes.Bytes.with_capacity(2048)
+    o.push_str("{\n  \"applied-layouts\": [\n")
+    for i in 0..entries.len() {
+        let e = entries[i]
+        o.push_str("    {\n      \"device\": {\n")
+        o.push_str("        \"monitor\": ")
+        push_json_str(mut o, e.monitor)
+        o.push_str(",\n        \"monitor-instance\": ")
+        push_json_str(mut o, e.monitor_instance)
+        o.push_str(",\n        \"monitor-number\": ")
+        o.push_i64(e.monitor_number)
+        o.push_str(",\n        \"serial-number\": ")
+        push_json_str(mut o, e.serial_number)
+        o.push_str(",\n        \"virtual-desktop\": ")
+        push_json_str(mut o, e.virtual_desktop)
+        o.push_str("\n      },\n      \"applied-layout\": {\n")
+        o.push_str("        \"uuid\": ")
+        push_json_str(mut o, e.uuid)
+        o.push_str(",\n        \"type\": ")
+        push_json_str(mut o, e.layout_type)
+        o.push_str(",\n        \"show-spacing\": ")
+        push_bool(mut o, e.show_spacing)
+        o.push_str(",\n        \"spacing\": ")
+        o.push_i64(e.spacing)
+        o.push_str(",\n        \"zone-count\": ")
+        o.push_i64(e.zone_count)
+        o.push_str(",\n        \"sensitivity-radius\": ")
+        o.push_i64(e.sensitivity_radius)
+        o.push_str("\n      }\n    }")
+        if i + 1 < entries.len() { o.push_str(",") }
+        o.push_str("\n")
+    }
+    o.push_str("  ]\n}\n")
+    o.to_str() catch { _ => "{}" }
+}
+
+// 解析 layout-hotkeys.json
+pub fn parse_layout_hotkeys_json(raw: str) -> Vec<LayoutHotkey> {
+    let out: Vec<LayoutHotkey> = Vec.new()
+    if raw.trim().is_empty() { return out }
+    let cur = std.json.Cursor.new(std.bytes.of_str(raw).view_of())
+    let arr_opt = cur.opt_field("layout-hotkeys") catch { _ => .None }
+    let .Some(arr) = arr_opt else { return out }
+    loop () {
+        let elem_opt = arr.next_elem() catch { _ => .None }
+        let .Some(elem) = elem_opt else { break }
+        let uuid = elem.str_or("layout-id", "") catch { _ => "" }
+        let key = elem.i64_or("key", -1) catch { _ => -1 }
+        if !uuid.is_empty() && key >= 0 && key <= 9 {
+            out.push(LayoutHotkey { uuid, key })
+        }
+    }
+    out
+}
+
+pub fn serialize_layout_hotkeys_json(hotkeys: [LayoutHotkey]) -> str {
+    let o = std.bytes.Bytes.with_capacity(512)
+    o.push_str("{\n  \"layout-hotkeys\": [\n")
+    for i in 0..hotkeys.len() {
+        let h = hotkeys[i]
+        o.push_str("    { \"key\": ")
+        o.push_i64(h.key)
+        o.push_str(", \"layout-id\": ")
+        push_json_str(mut o, h.uuid)
+        o.push_str(" }")
+        if i + 1 < hotkeys.len() { o.push_str(",") }
+        o.push_str("\n")
+    }
+    o.push_str("  ]\n}\n")
+    o.to_str() catch { _ => "{}" }
+}

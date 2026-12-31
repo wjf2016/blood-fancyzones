@@ -1,0 +1,361 @@
+namespace blood_fancyzones
+
+// 纯 C ABI 矩形（与 native/fz_native.h 中 FzRect 字节级一致）
+@repr(C) @derive(Copy)
+pub struct C_Rect {
+    left: i32
+    top: i32
+    right: i32
+    bottom: i32
+}
+
+// 写入矩形列表到 caller 的扁平 i32 数组（每项 4 个 i32: left, top, right, bottom）
+fn write_rects_out(rects: [Rect], mut out: [i32]) -> i32 {
+    let cap = out.len() / 4
+    let count = if rects.len() < cap { rects.len() } else { cap }
+    for i in 0..count {
+        let base = i * 4
+        out[base] = rects[i].left.to_i32()
+        out[base + 1] = rects[i].top.to_i32()
+        out[base + 2] = rects[i].right.to_i32()
+        out[base + 3] = rects[i].bottom.to_i32()
+    }
+    count.to_i32()
+}
+
+fn read_rects_in(src: [i32], count: i32) -> Vec<Rect> {
+    let out: Vec<Rect> = Vec.new()
+    let n = if count < 0 { 0u64 } else { count.to_u64() }
+    let max_n = src.len() / 4
+    let eff = if n < max_n { n } else { max_n }
+    for i in 0..eff {
+        let base = i * 4
+        out.push(Rect.new(src[base].to_i64(), src[base + 1].to_i64(), src[base + 2].to_i64(), src[base + 3].to_i64()))
+    }
+    out
+}
+
+fn grid_from_flat(rows: i32, cols: i32, rows_pct: [i32], cols_pct: [i32], cell_map: [i32], show_spacing: i32, spacing: i32, sens: i32) -> GridInfo {
+    let rp: Vec<i64> = Vec.new()
+    let nr = if rows < 0 { 0u64 } else { rows.to_u64() }
+    for r in 0..nr {
+        rp.push(if r < rows_pct.len() { rows_pct[r].to_i64() } else { 1000 })
+    }
+    let cp: Vec<i64> = Vec.new()
+    let nc = if cols < 0 { 0u64 } else { cols.to_u64() }
+    for c in 0..nc {
+        cp.push(if c < cols_pct.len() { cols_pct[c].to_i64() } else { 1000 })
+    }
+    let cm: Vec<i64> = Vec.new()
+    let total = nr * nc
+    for i in 0..total {
+        cm.push(if i < cell_map.len() { cell_map[i].to_i64() } else { 0 })
+    }
+    GridInfo {
+        rows: rows.to_i64(),
+        columns: cols.to_i64(),
+        rows_pct: rp,
+        cols_pct: cp,
+        cell_child_map: cm,
+        show_spacing: show_spacing != 0,
+        spacing: spacing.to_i64(),
+        sensitivity_radius: sens.to_i64(),
+    }
+}
+
+fn write_grid_out(g: GridInfo, mut out_dims: [i32], mut out_rp: [i32], mut out_cp: [i32], mut out_map: [i32]) -> i32 {
+    if out_dims.len() < 2 { return 0 }
+    if g.rows.to_u64() > out_rp.len() || g.columns.to_u64() > out_cp.len() { return 0 }
+    if (g.rows * g.columns).to_u64() > out_map.len() { return 0 }
+    out_dims[0] = g.rows.to_i32()
+    out_dims[1] = g.columns.to_i32()
+    for r in 0..g.rows.to_u64() {
+        out_rp[r] = g.rows_pct[r].to_i32()
+    }
+    for c in 0..g.columns.to_u64() {
+        out_cp[c] = g.cols_pct[c].to_i32()
+    }
+    let total = (g.rows * g.columns).to_u64()
+    for i in 0..total {
+        out_map[i] = g.cell_child_map[i].to_i32()
+    }
+    GridInfo.zone_count(g).to_i32()
+}
+
+fn kind_from_i32(k: i32) -> LayoutKind {
+    match k {
+        0 => .Blank,
+        1 => .Focus,
+        2 => .Columns,
+        3 => .Rows,
+        4 => .Grid,
+        5 => .PriorityGrid,
+        6 => .VerticalHalves,
+        7 => .HorizontalHalves,
+        8 => .CustomGrid,
+        9 => .CustomCanvas,
+        _ => .Blank,
+    }
+}
+
+// 导出 1：计算模板布局像素区域
+@export("fz_blood_calc_template_zones")
+pub fn fz_blood_calc_template_zones(
+    kind: i32,
+    zone_count: i32,
+    show_spacing: i32,
+    spacing: i32,
+    sens: i32,
+    wl: i32, wt: i32, wr: i32, wb: i32,
+    mut out_rects: [i32]
+) -> i32 {
+    let tpl = TemplateLayout {
+        kind: kind_from_i32(kind),
+        show_spacing: show_spacing != 0,
+        spacing: spacing.to_i64(),
+        zone_count: zone_count.to_i64(),
+        sensitivity_radius: sens.to_i64(),
+        hotkey_index: -1,
+    }
+    let work = Rect.new(wl.to_i64(), wt.to_i64(), wr.to_i64(), wb.to_i64())
+    let zones = calculate_template_zones(tpl, work)
+    write_rects_out(zones.view_of(), mut out_rects)
+}
+
+// 导出 2：将模板转换为可编辑 GridInfo
+@export("fz_blood_build_template_grid")
+pub fn fz_blood_build_template_grid(
+    kind: i32,
+    zone_count: i32,
+    show_spacing: i32,
+    spacing: i32,
+    sens: i32,
+    mut out_dims: [i32],
+    mut out_rp: [i32],
+    mut out_cp: [i32],
+    mut out_map: [i32]
+) -> i32 {
+    let g = match kind_from_i32(kind) {
+        .Columns => build_columns_grid(zone_count.to_i64(), show_spacing != 0, spacing.to_i64(), sens.to_i64()),
+        .Rows => build_rows_grid(zone_count.to_i64(), show_spacing != 0, spacing.to_i64(), sens.to_i64()),
+        .Grid => build_grid_template(zone_count.to_i64(), show_spacing != 0, spacing.to_i64(), sens.to_i64()),
+        .PriorityGrid => build_priority_grid_template(zone_count.to_i64(), show_spacing != 0, spacing.to_i64(), sens.to_i64()),
+        .VerticalHalves => build_columns_grid(2, show_spacing != 0, spacing.to_i64(), sens.to_i64()),
+        .HorizontalHalves => build_rows_grid(2, show_spacing != 0, spacing.to_i64(), sens.to_i64()),
+        _ => build_columns_grid(2, show_spacing != 0, spacing.to_i64(), sens.to_i64()),
+    }
+    write_grid_out(g, mut out_dims, mut out_rp, mut out_cp, mut out_map)
+}
+
+// 导出 3：计算自定义网格像素区域
+@export("fz_blood_calc_grid_zones")
+pub fn fz_blood_calc_grid_zones(
+    rows: i32,
+    cols: i32,
+    rows_pct: [i32],
+    cols_pct: [i32],
+    cell_map: [i32],
+    show_spacing: i32,
+    spacing: i32,
+    sens: i32,
+    wl: i32, wt: i32, wr: i32, wb: i32,
+    mut out_rects: [i32]
+) -> i32 {
+    let g = grid_from_flat(rows, cols, rows_pct, cols_pct, cell_map, show_spacing, spacing, sens)
+    let work = Rect.new(wl.to_i64(), wt.to_i64(), wr.to_i64(), wb.to_i64())
+    let zones = calculate_grid_zones(g, work)
+    write_rects_out(zones.view_of(), mut out_rects)
+}
+
+// 导出 4：计算自由画布像素区域
+@export("fz_blood_calc_canvas_zones")
+pub fn fz_blood_calc_canvas_zones(
+    ref_w: i32,
+    ref_h: i32,
+    src_xywh: [i32],
+    zone_count: i32,
+    wl: i32, wt: i32, wr: i32, wb: i32,
+    mut out_rects: [i32]
+) -> i32 {
+    let czs: Vec<CanvasZone> = Vec.new()
+    let n = if zone_count < 0 { 0u64 } else { zone_count.to_u64() }
+    let max_n = src_xywh.len() / 4
+    let eff = if n < max_n { n } else { max_n }
+    for i in 0..eff {
+        let b = i * 4
+        czs.push(CanvasZone {
+            x: src_xywh[b].to_i64(),
+            y: src_xywh[b + 1].to_i64(),
+            width: src_xywh[b + 2].to_i64(),
+            height: src_xywh[b + 3].to_i64(),
+        })
+    }
+    let ci = CanvasInfo { ref_width: ref_w.to_i64(), ref_height: ref_h.to_i64(), sensitivity_radius: 20, zones: czs }
+    let work = Rect.new(wl.to_i64(), wt.to_i64(), wr.to_i64(), wb.to_i64())
+    let zones = calculate_canvas_zones(ci, work)
+    write_rects_out(zones.view_of(), mut out_rects)
+}
+
+// 导出 5：网格拆分
+@export("fz_blood_grid_split")
+pub fn fz_blood_grid_split(
+    rows: i32, cols: i32,
+    rows_pct: [i32], cols_pct: [i32], cell_map: [i32],
+    zone_id: i32, vertical: i32, ratio_pct: i32,
+    mut out_dims: [i32], mut out_rp: [i32], mut out_cp: [i32], mut out_map: [i32]
+) -> i32 {
+    let g = grid_from_flat(rows, cols, rows_pct, cols_pct, cell_map, 0, 0, 0)
+    if !grid_split_zone(mut g, zone_id.to_i64(), vertical != 0, ratio_pct.to_i64()) {
+        return -1
+    }
+    write_grid_out(g, mut out_dims, mut out_rp, mut out_cp, mut out_map)
+}
+
+// 导出 6：网格合并
+@export("fz_blood_grid_merge")
+pub fn fz_blood_grid_merge(
+    rows: i32, cols: i32,
+    rows_pct: [i32], cols_pct: [i32], cell_map: [i32],
+    ids_in: [i32], id_count: i32,
+    mut out_dims: [i32], mut out_rp: [i32], mut out_cp: [i32], mut out_map: [i32]
+) -> i32 {
+    let g = grid_from_flat(rows, cols, rows_pct, cols_pct, cell_map, 0, 0, 0)
+    let ids: Vec<i64> = Vec.new()
+    let n = if id_count < 0 { 0u64 } else { id_count.to_u64() }
+    let eff = if n < ids_in.len() { n } else { ids_in.len() }
+    for i in 0..eff { ids.push(ids_in[i].to_i64()) }
+    if !grid_merge_zones(mut g, ids.view_of()) {
+        return -1
+    }
+    write_grid_out(g, mut out_dims, mut out_rp, mut out_cp, mut out_map)
+}
+
+// 导出 7：网格删除
+@export("fz_blood_grid_delete")
+pub fn fz_blood_grid_delete(
+    rows: i32, cols: i32,
+    rows_pct: [i32], cols_pct: [i32], cell_map: [i32],
+    zone_id: i32,
+    mut out_dims: [i32], mut out_rp: [i32], mut out_cp: [i32], mut out_map: [i32]
+) -> i32 {
+    let g = grid_from_flat(rows, cols, rows_pct, cols_pct, cell_map, 0, 0, 0)
+    if !grid_delete_zone(mut g, zone_id.to_i64()) {
+        return -1
+    }
+    write_grid_out(g, mut out_dims, mut out_rp, mut out_cp, mut out_map)
+}
+
+// 导出 8：网格分割线拖拽
+@export("fz_blood_grid_resize")
+pub fn fz_blood_grid_resize(
+    rows: i32, cols: i32,
+    rows_pct: [i32], cols_pct: [i32], cell_map: [i32],
+    is_vertical: i32, splitter_idx: i32, delta_pct: i32,
+    mut out_dims: [i32], mut out_rp: [i32], mut out_cp: [i32], mut out_map: [i32]
+) -> i32 {
+    let g = grid_from_flat(rows, cols, rows_pct, cols_pct, cell_map, 0, 0, 0)
+    grid_resize_splitter(mut g, is_vertical != 0, splitter_idx.to_i64(), delta_pct.to_i64())
+    write_grid_out(g, mut out_dims, mut out_rp, mut out_cp, mut out_map)
+}
+
+// 导出 9：区域命中测试（完整支持 4 种重叠区域算法 + 敏感半径）
+@export("fz_blood_hit_test")
+pub fn fz_blood_hit_test(
+    rects_in: [i32],
+    zone_count: i32,
+    x: i32,
+    y: i32,
+    sensitivity: i32,
+    algo: i32,
+    cycle_idx: i32
+) -> i32 {
+    let zones = read_rects_in(rects_in, zone_count)
+    hit_test_zone(zones.view_of(), x.to_i64(), y.to_i64(), sensitivity.to_i64(), OverlapAlgorithm.from_i64(algo.to_i64()), cycle_idx.to_i64()).to_i32()
+}
+
+// 导出 10：多选区域并集
+@export("fz_blood_union_zones")
+pub fn fz_blood_union_zones(
+    rects_in: [i32],
+    zone_count: i32,
+    indices_in: [i32],
+    idx_count: i32,
+    mut out_rect: [i32]
+) -> i32 {
+    if out_rect.len() < 4 { return 0 }
+    let zones = read_rects_in(rects_in, zone_count)
+    let idxs: Vec<i64> = Vec.new()
+    let n = if idx_count < 0 { 0u64 } else { idx_count.to_u64() }
+    let eff = if n < indices_in.len() { n } else { indices_in.len() }
+    for i in 0..eff { idxs.push(indices_in[i].to_i64()) }
+    let r = union_selected_zones(zones.view_of(), idxs.view_of())
+    out_rect[0] = r.left.to_i32()
+    out_rect[1] = r.top.to_i32()
+    out_rect[2] = r.right.to_i32()
+    out_rect[3] = r.bottom.to_i32()
+    if r.is_empty() { 0 } else { 1 }
+}
+
+// 导出 11：框选跨区计算
+@export("fz_blood_zones_in_drag")
+pub fn fz_blood_zones_in_drag(
+    rects_in: [i32],
+    zone_count: i32,
+    ax: i32, ay: i32, cx: i32, cy: i32,
+    sensitivity: i32,
+    mut out_indices: [i32]
+) -> i32 {
+    let zones = read_rects_in(rects_in, zone_count)
+    let hit = zones_intersecting_drag(zones.view_of(), ax.to_i64(), ay.to_i64(), cx.to_i64(), cy.to_i64(), sensitivity.to_i64())
+    let eff = if hit.len() < out_indices.len() { hit.len() } else { out_indices.len() }
+    for i in 0..eff {
+        out_indices[i] = hit[i].to_i32()
+    }
+    eff.to_i32()
+}
+
+// 导出 12：键盘方向导航
+@export("fz_blood_next_zone_dir")
+pub fn fz_blood_next_zone_dir(
+    rects_in: [i32],
+    zone_count: i32,
+    wl: i32, wt: i32, wr: i32, wb: i32,
+    dir: i32
+) -> i32 {
+    let zones = read_rects_in(rects_in, zone_count)
+    let cur = Rect.new(wl.to_i64(), wt.to_i64(), wr.to_i64(), wb.to_i64())
+    find_next_zone_in_direction(zones.view_of(), cur, dir.to_i64()).to_i32()
+}
+
+// 导出 13：查找窗口当前所在区域索引
+@export("fz_blood_find_zone_for_window")
+pub fn fz_blood_find_zone_for_window(
+    rects_in: [i32],
+    zone_count: i32,
+    wl: i32, wt: i32, wr: i32, wb: i32
+) -> i32 {
+    let zones = read_rects_in(rects_in, zone_count)
+    let cur = Rect.new(wl.to_i64(), wt.to_i64(), wr.to_i64(), wb.to_i64())
+    find_zone_for_window(zones.view_of(), cur).to_i32()
+}
+
+// 导出 14：排除应用列表匹配
+@export("fz_blood_is_excluded")
+pub fn fz_blood_is_excluded(excluded_utf8: [u8], proc_utf8: [u8]) -> i32 {
+    let ex = std.text.from_utf8_slice(excluded_utf8) catch { _ => return 0 }
+    let pr = std.text.from_utf8_slice(proc_utf8) catch { _ => return 0 }
+    if is_app_excluded(ex, pr) { 1 } else { 0 }
+}
+
+// 导出 15：解析 JSON 字符串（使用 Blood std.json.Cursor 解码 Unicode 转义，如 \u5FAE\u4FE1）
+@export("fz_blood_json_unescape_str")
+pub fn fz_blood_json_unescape_str(raw_utf8: [u8], mut out_utf8: [u8]) -> i32 {
+    let cur = std.json.Cursor.new(raw_utf8)
+    let s = cur.as_str() catch { _ => return -1 }
+    let sb = std.bytes.of_str(s)
+    let eff = if sb.len() < out_utf8.len() { sb.len() } else { out_utf8.len() }
+    for i in 0..eff {
+        out_utf8[i] = sb[i]
+    }
+    eff.to_i32()
+}

@@ -1,0 +1,163 @@
+#ifndef FZ_I18N_H
+#define FZ_I18N_H
+
+#include <windows.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// 语言 ID：0=跟随系统, 1=简体中文, 2=英文
+#define FZ_LANG_AUTO 0
+#define FZ_LANG_ZH   1
+#define FZ_LANG_EN   2
+
+typedef enum {
+    S_EDITOR_TITLE = 0,
+    S_SETTINGS_TOOLTIP,
+    S_SECTION_TEMPLATES,
+    S_SECTION_CUSTOM,
+    S_CUSTOM_EMPTY_HINT,
+    S_BOTTOM_HINT_FMT,
+    S_BTN_NEW_LAYOUT,
+    S_TPL_BLANK,
+    S_TPL_FOCUS,
+    S_TPL_COLUMNS,
+    S_TPL_ROWS,
+    S_TPL_GRID,
+    S_TPL_PRIORITY_GRID,
+    S_TPL_VERT_HALVES,
+    S_TPL_HORIZ_HALVES,
+    S_CUSTOM_FALLBACK,
+    S_CTX_APPLY,
+    S_CTX_EDIT,
+    S_CTX_DUPLICATE,
+    S_CTX_DELETE,
+    S_COPY_SUFFIX,
+    S_CONFIRM_DELETE_TITLE,
+    S_CONFIRM_DELETE_MSG,
+
+    // 模板编辑弹窗
+    S_TPL_DLG_TITLE_FMT,
+    S_TPL_ZONE_COUNT,
+    S_TPL_SHOW_SPACING,
+    S_TPL_SPACING,
+    S_TPL_SENSITIVITY,
+    S_BTN_EDIT_CANVAS,
+    S_BTN_SAVE_APPLY,
+    S_BTN_CANCEL,
+    S_CUSTOM_GRID_FMT,
+
+    // 新建布局弹窗
+    S_NEW_DLG_TITLE,
+    S_NEW_NAME_LABEL,
+    S_NEW_DEFAULT_NAME_FMT,
+    S_NEW_RADIO_GRID,
+    S_NEW_RADIO_CANVAS,
+    S_BTN_CREATE,
+    S_ERR_LIMIT_TITLE,
+    S_ERR_LIMIT_MSG,
+
+    // 全屏网格/画布编辑器
+    S_CANVAS_WIN_TITLE,
+    S_CANVAS_TB_TITLE,
+    S_CANVAS_TIP_GRID,
+    S_CANVAS_TIP_CANVAS,
+    S_TB_NAME,
+    S_TB_SPACING,
+    S_TB_MERGE,
+    S_TB_ADD_ZONE,
+    S_TB_UNDO,
+    S_TB_REDO,
+    S_MERGE_FAIL_TITLE,
+    S_MERGE_FAIL_MSG,
+    S_CANVAS_CTX_DUP,
+    S_CANVAS_CTX_DEL,
+
+    // 托盘与菜单
+    S_TRAY_TIP,
+    S_TRAY_OPEN_EDITOR,
+    S_TRAY_MONITOR_LAYOUT,
+    S_TRAY_SETTINGS,
+    S_TRAY_IMPORT_PT,
+    S_TRAY_OPEN_CONFIG,
+    S_TRAY_PAUSE,
+    S_TRAY_AUTOSTART,
+    S_TRAY_EXIT,
+
+    // 导入提示
+    S_IMPORT_FAIL_TITLE,
+    S_IMPORT_FAIL_MSG,
+    S_IMPORT_OK_TITLE,
+    S_IMPORT_OK_MSG,
+
+    // 设置对话框
+    S_SET_TITLE,
+    S_SET_GRP_ACTIVATION,
+    S_SET_SHIFT_DRAG,
+    S_SET_MOUSE_SWITCH,
+    S_SET_MIDDLE_SPAN,
+    S_SET_WHEEL_SWITCH,
+    S_SET_GRP_BEHAVIOR,
+    S_SET_OVERRIDE_SNAP,
+    S_SET_CROSS_MON,
+    S_SET_POS_MOVE,
+    S_SET_OVERLAP_ALGO,
+    S_SET_ALGO_SMALLEST,
+    S_SET_ALGO_LARGEST,
+    S_SET_ALGO_POSITIONAL,
+    S_SET_ALGO_CYCLE,
+    S_SET_DISP_CHG,
+    S_SET_ZONE_CHG,
+    S_SET_LAST_ZONE,
+    S_SET_RESTORE_SIZE,
+    S_SET_TRANSPARENT,
+    S_SET_ALLOW_POPUP,
+    S_SET_ALLOW_CHILD,
+    S_SET_DISABLE_ROUND,
+    S_SET_GRP_QUICK,
+    S_SET_QUICK_SWITCH,
+    S_SET_FLASH_ZONES,
+    S_SET_LAYOUT_LABEL,
+    S_SET_LABEL_DURATION,
+    S_SET_WIN_SWITCH,
+    S_SET_ROTATE,
+    S_SET_GRP_APPEARANCE,
+    S_SET_LANGUAGE,
+    S_SET_LANG_AUTO,
+    S_SET_LANG_ZH,
+    S_SET_LANG_EN,
+    S_SET_THEME,
+    S_SET_THEME_AUTO,
+    S_SET_THEME_LIGHT,
+    S_SET_THEME_DARK,
+    S_SET_SHOW_NUM,
+    S_SET_SHOW_ALL,
+    S_SET_SPAN_MON,
+    S_SET_OPACITY,
+    S_SET_COLOR_HI,
+    S_SET_COLOR_BD,
+    S_SET_COLOR_FILL,
+    S_SET_COLOR_NUM,
+    S_SET_GRP_EXCLUDED,
+    S_SET_AUTOSTART,
+    S_SET_IMPORT_PT,
+    S_SET_OPEN_DIR,
+
+    // 热键未设置
+    S_NOT_SET,
+
+    S_STR_COUNT
+} FzStrId;
+
+// 根据系统语言与设置刷新当前生效语言（简体中文 -> zh-CN，其它一律 fallback 到 en）
+void fz_refresh_language(void);
+int fz_is_zh(void);
+const WCHAR* fz_tr(FzStrId id);
+const WCHAR* fz_template_name(int kind);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // FZ_I18N_H

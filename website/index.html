@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Blood FancyZones — Ultra-Lightweight Native Window Layout Manager for Windows</title>
+  <meta name="description" content="A 360 KB native Windows window layout manager written in Blood with PowerToys FancyZones compatibility, 8 built-in templates, 0 px outer margins, 4 px gaps, and bilingual UI.">
+  <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="#top">
+        <img src="assets/logo.png" alt="Blood FancyZones" width="28" height="28">
+        <span>Blood FancyZones</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#preview" data-i18n="nav_preview">Preview</a>
+        <a href="#compare" data-i18n="nav_compare">Compare</a>
+        <a href="#features" data-i18n="nav_features">Features</a>
+        <a href="#shortcuts" data-i18n="nav_shortcuts">Shortcuts</a>
+        <a href="#build" data-i18n="nav_build">Build</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="nav-gh" href="https://github.com/wjf2016/blood-fancyzones" target="_blank" rel="noopener">GitHub</a>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" data-lang="en">EN</button>
+          <button type="button" data-lang="zh">中文</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="version-pill" data-i18n="hero_pill">v1.0.0 · Written in Blood 0.0.28</span>
+          <h1 data-i18n="hero_title">PowerToys FancyZones ergonomics, at a fraction of the footprint.</h1>
+          <p class="hero-lead" data-i18n="hero_lead">
+            A native x86-64 Windows window layout manager built with Blood, Win32, and GDI+. No .NET runtime, no WinUI 3 overhead, 8 built-in templates, and full PowerToys JSON compatibility.
+          </p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="https://github.com/wjf2016/blood-fancyzones/releases/download/v1.0.0/BloodFancyZones-Setup-1.0.0.exe">
+              <span data-i18n="btn_download">Download Installer (v1.0.0)</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/wjf2016/blood-fancyzones/releases/tag/v1.0.0" target="_blank" rel="noopener">
+              <span data-i18n="btn_portable">Portable EXE</span>
+            </a>
+          </div>
+          <p class="hero-meta" data-i18n="hero_meta">Windows 10 / 11 (64-bit) · Bilingual NSIS Installer (264 KB) · Auto Chinese / English</p>
+        </div>
+
+        <dl class="metrics-grid">
+          <div class="metric-card">
+            <dt data-i18n="m_exe_label">Standalone EXE</dt>
+            <dd>360.5 <span>KB</span></dd>
+          </div>
+          <div class="metric-card">
+            <dt data-i18n="m_setup_label">Bilingual Installer</dt>
+            <dd>263.7 <span>KB</span></dd>
+          </div>
+          <div class="metric-card">
+            <dt data-i18n="m_ram_label">Private RAM (Editor)</dt>
+            <dd>8.86 <span>MB</span></dd>
+          </div>
+          <div class="metric-card">
+            <dt data-i18n="m_tpl_label">Built-in Templates</dt>
+            <dd>8</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="preview" class="section preview-section">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="prev_title">Real interface & live split preview</h2>
+          <p data-i18n="prev_sub">Actual screenshots captured on Windows 11 with a 1920 × 1080 dual-monitor setup. Notice the 3 px yellow active-monitor border and 0 px outer margins.</p>
+        </div>
+
+        <div class="preview-tabs" role="tablist" aria-label="Screenshots">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-shot="assets/preview-zh.png" data-caption="cap_halves" data-i18n="tab_halves">Vertical Halves + 4 px Gap</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-shot="assets/preview-columns.png" data-caption="cap_columns" data-i18n="tab_columns">Columns Split Preview</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-shot="assets/editor-zh.png" data-caption="cap_gear" data-i18n="tab_gear">Gear Icon & Tooltip</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-shot="assets/preview-en.png" data-caption="cap_en" data-i18n="tab_en">English UI</button>
+        </div>
+
+        <figure class="shot-frame">
+          <img id="preview-img" src="assets/preview-zh.png" alt="Blood FancyZones screenshot">
+          <figcaption id="preview-caption" data-i18n="cap_halves">Vertical Halves selected: 3 px yellow border highlights Monitor 1, translucent blue split overlay sits behind the editor without moving open windows, 0 px outer margin, 4 px inner gap.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="compare" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="cmp_title">Measured comparison</h2>
+          <p data-i18n="cmp_sub">Direct comparison against a local PowerToys FancyZones installation on the same Windows machine.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="cmp_col_metric">Metric</th>
+                <th data-i18n="cmp_col_pt">PowerToys FancyZones</th>
+                <th class="col-highlight">Blood FancyZones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-i18n="cmp_r1_k">Binary / Install footprint</td>
+                <td data-i18n="cmp_r1_pt">~2.6 MB modules in 1,062 MB suite</td>
+                <td class="col-highlight" data-i18n="cmp_r1_bf">360.5 KB EXE / 263.7 KB installer</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp_r2_k">Runtime architecture</td>
+                <td data-i18n="cmp_r2_pt">.NET Runtime + WPF / WinUI 3 + WinAppSDK</td>
+                <td class="col-highlight" data-i18n="cmp_r2_bf">Native x86-64 (Blood + Win32 + GDI+)</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp_r3_k">Memory (Editor open)</td>
+                <td data-i18n="cmp_r3_pt">Background host + separate WPF process</td>
+                <td class="col-highlight" data-i18n="cmp_r3_bf">8.86 MB private / 18.63 MB working set</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp_r4_k">Built-in templates</td>
+                <td data-i18n="cmp_r4_pt">6 templates</td>
+                <td class="col-highlight" data-i18n="cmp_r4_bf">8 templates (+ Vertical & Horizontal Halves)</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp_r5_k">Default spacing</td>
+                <td data-i18n="cmp_r5_pt">16 px outer & inner margin</td>
+                <td class="col-highlight" data-i18n="cmp_r5_bf">0 px outer margin + 4 px inner gap</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp_r6_k">Localization</td>
+                <td data-i18n="cmp_r6_pt">Follows PowerToys suite</td>
+                <td class="col-highlight" data-i18n="cmp_r6_bf">Auto OS match (zh-CN / English fallback)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="feat_title">Engineered for daily speed</h2>
+          <p data-i18n="feat_sub">Everything you rely on in FancyZones, distilled into a crisp single-process native desktop utility.</p>
+        </div>
+        <div class="features-grid">
+          <article class="feat-card">
+            <div class="feat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg>
+            </div>
+            <h3 data-i18n="f1_t">8 Built-in Templates</h3>
+            <p data-i18n="f1_d">No layout, Focus, Columns, Rows, Grid, Priority Grid, Vertical Halves, and Horizontal Halves ready out of the box with a clean Custom list.</p>
+          </article>
+          <article class="feat-card">
+            <div class="feat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+            </div>
+            <h3 data-i18n="f2_t">0 px Outer Margin, 4 px Gap</h3>
+            <p data-i18n="f2_d">Zones flush cleanly to screen work-area edges with a minimal 4 px divider between neighboring windows to maximize usable workspace.</p>
+          </article>
+          <article class="feat-card">
+            <div class="feat-icon accent-yellow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+            </div>
+            <h3 data-i18n="f3_t">Active Monitor Border & Preview</h3>
+            <p data-i18n="f3_d">A crisp 3 px yellow outline identifies the physical monitor being edited, while selecting a template previews its zones behind the editor without disturbing open windows.</p>
+          </article>
+          <article class="feat-card">
+            <div class="feat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="2.5"/></svg>
+            </div>
+            <h3 data-i18n="f4_t">Grid & Canvas Custom Editors</h3>
+            <p data-i18n="f4_d">Click to split (Shift toggles H/V), drag dividers to resize ratios, Ctrl+Click to merge, undo/redo, or build overlapping free-form Canvas layouts.</p>
+          </article>
+          <article class="feat-card">
+            <div class="feat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+            </div>
+            <h3 data-i18n="f5_t">PowerToys JSON Compatible</h3>
+            <p data-i18n="f5_d">Uses its own isolated config directory and supports one-click manual import from PowerToys FancyZones settings, templates, and custom layouts.</p>
+          </article>
+          <article class="feat-card">
+            <div class="feat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>
+            </div>
+            <h3 data-i18n="f6_t">Bilingual App & Installer</h3>
+            <p data-i18n="f6_d">Both the client and NSIS installer automatically match Simplified Chinese or fall back to English, with manual override inside Settings.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="shortcuts" class="section">
+      <div class="container split-grid">
+        <div>
+          <div class="section-head tight">
+            <h2 data-i18n="sk_title">Keyboard & mouse shortcuts</h2>
+            <p data-i18n="sk_sub">All hotkeys are configurable inside Settings or compatible JSON files.</p>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <tbody>
+                <tr><td><kbd>Win</kbd> + <kbd>`</kbd></td><td data-i18n="sk_1">Open FancyZones Editor</td></tr>
+                <tr><td><kbd>Shift</kbd> + <kbd data-i18n="sk_drag">Drag</kbd></td><td data-i18n="sk_2">Activate zone overlay while dragging</td></tr>
+                <tr><td><kbd>Ctrl</kbd> / <kbd data-i18n="sk_mid">Middle Click</kbd></td><td data-i18n="sk_3">Span multiple adjacent zones</td></tr>
+                <tr><td><kbd>Win</kbd> + <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>0–9</kbd></td><td data-i18n="sk_4">Quick switch layouts</td></tr>
+                <tr><td><kbd>Win</kbd> + <kbd>PgUp</kbd> / <kbd>PgDn</kbd></td><td data-i18n="sk_5">Cycle windows inside the same zone</td></tr>
+                <tr><td><kbd>Win</kbd> + <kbd>Arrows</kbd></td><td data-i18n="sk_6">Directional zone snap (optional override)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="build">
+          <div class="section-head tight">
+            <h2 data-i18n="bld_title">Requirements & build</h2>
+            <p data-i18n="bld_sub">Runs on 64-bit Windows 10/11 with standard system DLLs plus VCRUNTIME140.dll.</p>
+          </div>
+          <div class="code-card">
+            <div class="code-head">
+              <span>PowerShell</span>
+              <button type="button" class="copy-btn" id="copy-build" data-i18n="btn_copy">Copy</button>
+            </div>
+            <pre><code>git clone https://github.com/wjf2016/blood-fancyzones.git
+cd blood-fancyzones
+powershell -ExecutionPolicy Bypass -File .\build.ps1</code></pre>
+          </div>
+          <ul class="req-list">
+            <li data-i18n="req_1">Core layout math, hit-testing, JSON codec &amp; tests written in Blood 0.0.28</li>
+            <li data-i18n="req_2">Per-Monitor V2 DPI aware with DWM invisible frame compensation</li>
+            <li data-i18n="req_3">11 / 11 unit tests executed automatically during build</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/logo.png" alt="" width="20" height="20">
+        <span>Blood FancyZones</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/wjf2016/blood-fancyzones" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/wjf2016/blood-fancyzones/releases" target="_blank" rel="noopener" data-i18n="ft_releases">Releases</a>
+        <a href="https://blood-lang.org" target="_blank" rel="noopener">Blood Language</a>
+        <a href="https://github.com/wjf2016/blood-fancyzones/blob/main/README.zh-CN.md" target="_blank" rel="noopener" data-i18n="ft_docs">Docs</a>
+      </div>
+      <p class="footer-copy">© 2026 wjf2016</p>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

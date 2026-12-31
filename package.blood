@@ -1,0 +1,46 @@
+Package {
+    name: "blood_fancyzones"
+    version: "1.0.0"
+    entry: "blood_fancyzones.main"
+    windows: Windows {
+        icon: "assets/app.ico"
+        product: "Blood FancyZones"
+        description: "Lightweight FancyZones-compatible window layout manager written in Blood"
+        company: "Blood FancyZones"
+        copyright: "Copyright (C) 2026 Blood FancyZones"
+    }
+    ffi: Ffi {
+        symbols: [
+            "fz_native_run",
+            "fz_blood_*"
+        ]
+        windows: Link {
+            c_sources: [
+                "native/fz_i18n.c",
+                "native/fz_util.c",
+                "native/fz_overlay.c",
+                "native/fz_platform.c",
+                "native/fz_editor.c",
+                "native/fz_canvas_editor.c",
+                "native/fz_settings.c"
+            ]
+            include_dirs: ["native"]
+            c_flags: ["-O2", "-DUNICODE", "-D_UNICODE"]
+            libs: [
+                "user32",
+                "gdi32",
+                "gdiplus",
+                "dwmapi",
+                "shell32",
+                "shcore",
+                "ole32",
+                "advapi32",
+                "comctl32",
+                "comdlg32",
+                "uxtheme",
+                "shlwapi"
+            ]
+            ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"]
+        }
+    }
+}

@@ -1,0 +1,196 @@
+namespace blood_fancyzones
+
+// 根据光标坐标和重叠区域算法命中区域索引（返回 -1 表示未命中）
+pub fn hit_test_zone(zones: [Rect], x: i64, y: i64, sensitivity_radius: i64, algo: OverlapAlgorithm, cycle_idx: i64) -> i64 {
+    let candidates: Vec<i64> = Vec.new()
+    // 1. 先检查光标直接位于的区域内
+    for i in 0..zones.len() {
+        if zones[i].contains(x, y) {
+            candidates.push(i.to_i64())
+        }
+    }
+    // 2. 未直接命中时，使用敏感半径向外扩展匹配（PowerToys sensitivity-radius）
+    if candidates.len() == 0 && sensitivity_radius > 0 {
+        for i in 0..zones.len() {
+            if zones[i].contains_inflated(x, y, sensitivity_radius) {
+                candidates.push(i.to_i64())
+            }
+        }
+    }
+    if candidates.len() == 0 {
+        return -1
+    }
+    if candidates.len() == 1 {
+        return candidates[0]
+    }
+    match algo {
+        .Smallest => {
+            let best = candidates[0]
+            let best_area = zones[best.to_u64()].area()
+            for i in 1..candidates.len() {
+                let id = candidates[i]
+                let a = zones[id.to_u64()].area()
+                if a < best_area {
+                    best = id
+                    best_area = a
+                }
+            }
+            best
+        }
+        .Largest => {
+            let best = candidates[0]
+            let best_area = zones[best.to_u64()].area()
+            for i in 1..candidates.len() {
+                let id = candidates[i]
+                let a = zones[id.to_u64()].area()
+                if a > best_area {
+                    best = id
+                    best_area = a
+                }
+            }
+            best
+        }
+        .Positional => {
+            let best = candidates[0]
+            let best_d = dist_sq_to_center(zones[best.to_u64()], x, y)
+            for i in 1..candidates.len() {
+                let id = candidates[i]
+                let d = dist_sq_to_center(zones[id.to_u64()], x, y)
+                if d < best_d {
+                    best = id
+                    best_d = d
+                }
+            }
+            best
+        }
+        .Cycle => {
+            let len = candidates.len().to_i64()
+            let idx = ((cycle_idx % len) + len) % len
+            candidates[idx.to_u64()]
+        }
+    }
+}
+
+fn dist_sq_to_center(r: Rect, x: i64, y: i64) -> i64 {
+    let dx = x - r.center_x()
+    let dy = y - r.center_y()
+    dx * dx + dy * dy
+}
+
+// 计算多个选中区域的并集矩形（用于 Shift+Ctrl 多区域跨选 / 中键跨选）
+pub fn union_selected_zones(zones: [Rect], indices: [i64]) -> Rect {
+    let has = false
+    let res = Rect {}
+    for i in 0..indices.len() {
+        let idx = indices[i]
+        if idx >= 0 && idx.to_u64() < zones.len() {
+            let zr = zones[idx.to_u64()]
+            if !has {
+                res = zr
+                has = true
+            } else {
+                res = res.union_with(zr)
+            }
+        }
+    }
+    res
+}
+
+// 框选矩形跨区：找出所有与拖动框相交的区域索引
+pub fn zones_intersecting_drag(zones: [Rect], anchor_x: i64, anchor_y: i64, cur_x: i64, cur_y: i64, sensitivity: i64) -> Vec<i64> {
+    let l = if anchor_x < cur_x { anchor_x } else { cur_x }
+    let r = if anchor_x > cur_x { anchor_x } else { cur_x }
+    let t = if anchor_y < cur_y { anchor_y } else { cur_y }
+    let b = if anchor_y > cur_y { anchor_y } else { cur_y }
+    let drag_rect = Rect.new(l - sensitivity, t - sensitivity, r + sensitivity, b + sensitivity)
+    let out: Vec<i64> = Vec.new()
+    for i in 0..zones.len() {
+        if zones[i].intersects(drag_rect) {
+            out.push(i.to_i64())
+        }
+    }
+    out
+}
+
+// 键盘方向导航：根据当前窗口矩形和方向（0=左, 1=右, 2=上, 3=下）查找下一个目标区域
+pub fn find_next_zone_in_direction(zones: [Rect], current: Rect, dir: i64) -> i64 {
+    if zones.len() == 0 {
+        return -1
+    }
+    let cx = current.center_x()
+    let cy = current.center_y()
+    let best: i64 = -1
+    let best_score: i64 = 9000000000000000000i64
+    for i in 0..zones.len() {
+        let z = zones[i]
+        let zx = z.center_x()
+        let zy = z.center_y()
+        let dx = zx - cx
+        let dy = zy - cy
+        let ok = match dir {
+            0 => dx < -10,
+            1 => dx > 10,
+            2 => dy < -10,
+            3 => dy > 10,
+            _ => false,
+        }
+        if ok {
+            let primary = if dir == 0 || dir == 1 {
+                if dx < 0 { -dx } else { dx }
+            } else {
+                if dy < 0 { -dy } else { dy }
+            }
+            let secondary = if dir == 0 || dir == 1 {
+                if dy < 0 { -dy } else { dy }
+            } else {
+                if dx < 0 { -dx } else { dx }
+            }
+            let score = primary * primary + secondary * secondary * 4
+            if score < best_score {
+                best_score = score
+                best = i.to_i64()
+            }
+        }
+    }
+    best
+}
+
+// 根据窗口矩形找到最匹配的一个区域索引（重叠面积最大或中心最近）
+pub fn find_zone_for_window(zones: [Rect], win_rect: Rect) -> i64 {
+    if zones.len() == 0 {
+        return -1
+    }
+    let best: i64 = 0
+    let best_dist = dist_sq_to_center(zones[0], win_rect.center_x(), win_rect.center_y())
+    for i in 1..zones.len() {
+        let d = dist_sq_to_center(zones[i], win_rect.center_x(), win_rect.center_y())
+        if d < best_dist {
+            best_dist = d
+            best = i.to_i64()
+        }
+    }
+    best
+}
+
+// 排除应用匹配（对齐 PowerToys fancyzones_excluded_apps：每行一个应用名或关键词，大小写不敏感）
+pub fn is_app_excluded(excluded_list: str, process_name: str) -> bool {
+    if excluded_list.trim().is_empty() || process_name.is_empty() {
+        return false
+    }
+    let proc_lower = std.text.ascii_lower_str(process_name)
+    let lines = excluded_list.lines()
+    for i in 0..lines.len() {
+        let rule = std.text.ascii_lower_str(lines[i].trim())
+        if !rule.is_empty() {
+            if proc_lower == rule || proc_lower.contains(rule) {
+                return true
+            }
+            // 支持去除 .exe 后缀比较
+            let rule_no_ext = if rule.ends_with(".exe") { rule[0..(rule.len() - 4)].clone() } else { rule.clone() }
+            if !rule_no_ext.is_empty() && proc_lower.contains(rule_no_ext) {
+                return true
+            }
+        }
+    }
+    false
+}
